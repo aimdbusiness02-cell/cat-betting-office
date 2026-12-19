@@ -1,203 +1,130 @@
 #!/usr/bin/env python3
-"""Phase 0 probe: which NBA / odds endpoints answer from THIS machine's network?
+"""Phase 0 probe v2: can the CLOUD pipeline get schedule, results, box scores and injuries?
 
-Run it twice and compare: (1) on your PC, (2) on GitHub Actions (probe.yml).
-Standard library only. Never prints API keys or your IP address.
-
-Optional env vars (only if you have signed up; all are free, no card):
-  ODDS_API_KEY   -> calls GET /v4/sports (costs 0 credits) and shows quota headers
-  BDL_API_KEY    -> calls BALLDONTLIE /v1/teams
+Run on GitHub Actions (probe.yml). Needs: pip install nba_api requests
+Prints no keys and no IP address.
 """
 import json
-import os
 import platform
 import sys
 import time
-import urllib.error
 import urllib.request
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-NBA_STATS_HEADERS = {
-    "User-Agent": UA,
-    "Referer": "https://www.nba.com/",
-    "Origin": "https://www.nba.com",
-    "Accept": "application/json, text/plain, */*",
-    "x-nba-stats-origin": "stats",
-    "x-nba-stats-token": "true",
-}
-PLAIN_HEADERS = {"User-Agent": UA, "Accept": "application/json"}
-
-STATS_URL = ("https://stats.nba.com/stats/leaguegamelog?Counter=0&DateFrom=&DateTo="
-             "&Direction=DESC&LeagueID=00&PlayerOrTeam=T&Season=2025-26"
-             "&SeasonType=Regular+Season&Sorter=DATE")
+PLAIN = {"User-Agent": UA, "Accept": "application/json"}
+ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
+WANT = ["points", "fieldGoalsAttempted", "freeThrowsAttempted",
+        "reboundsOffensive", "turnovers"]
+state = {}
 
 
-def probe(name, url, headers, timeout=15, keep_headers=(), secret=False):
-    t0 = time.time()
-    res = {"name": name, "ok": False, "status": None, "seconds": None,
-           "bytes": 0, "json": False, "error": None, "headers": {}}
-    try:
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read()
-            res["status"] = r.status
-            res["bytes"] = len(body)
-            for h in keep_headers:
-                v = r.headers.get(h)
-                if v is not None:
-                    res["headers"][h] = v
-            try:
-                json.loads(body)
-                res["json"] = True
-            except ValueError:
-                pass
-            res["ok"] = res["status"] == 200 and res["json"]
-    except urllib.error.HTTPError as e:
-        res["status"] = e.code
-        res["error"] = f"HTTPError {e.code}"
-        if not secret:
-            try:
-                res["error"] += " body=" + repr(e.read(120).decode("utf-8", "replace"))
-            except Exception:
-                pass
-    except Exception as e:  # timeouts, resets, DNS, TLS
-        res["error"] = type(e).__name__ + (": " + str(e)[:80] if not secret else "")
-    res["seconds"] = round(time.time() - t0, 2)
-    return res
+def get_json(url, headers=None, timeout=20):
+    import requests
+    r = requests.get(url, headers=headers or PLAIN, timeout=timeout)
+    r.raise_for_status()
+    return r.json()
 
 
-def nba_api_check():
-    out = {"name": "nba_api LeagueGameLog", "ok": False, "error": None, "seconds": None, "rows": None}
+def run(name, fn):
     t0 = time.time()
     try:
-        from nba_api.stats.endpoints import leaguegamelog
-        df = leaguegamelog.LeagueGameLog(season="2025-26", player_or_team_abbreviation="T",
-                                         timeout=20).get_data_frames()[0]
-        out["ok"] = True
-        out["rows"] = int(len(df))
-    except ImportError:
-        out["error"] = "nba_api not installed (pip install nba_api) - skipped"
+        info, ok = fn(), True
     except Exception as e:
-        out["error"] = type(e).__name__ + ": " + str(e)[:80]
-    out["seconds"] = round(time.time() - t0, 2)
-    return out
+        info, ok = type(e).__name__ + ": " + str(e)[:140], False
+    return {"name": name, "ok": ok, "seconds": round(time.time() - t0, 2), "info": info}
 
 
-def probe_requests(name, url, headers, timeout=15):
-    """Same GET but with the `requests` library (what nba_api uses)."""
-    out = {"name": name, "ok": False, "status": None, "seconds": None,
-           "bytes": 0, "json": False, "error": None, "headers": {}}
-    t0 = time.time()
-    try:
-        import requests
-        r = requests.get(url, headers=headers, timeout=timeout)
-        out["status"] = r.status_code
-        out["bytes"] = len(r.content)
-        try:
-            r.json()
-            out["json"] = True
-        except ValueError:
-            pass
-        out["ok"] = r.status_code == 200 and out["json"]
-        if not out["ok"]:
-            out["error"] = f"HTTP {r.status_code} body={r.text[:120]!r}"
-    except ImportError:
-        out["error"] = "requests not installed - skipped"
-    except Exception as e:
-        out["error"] = type(e).__name__ + ": " + str(e)[:80]
-    out["seconds"] = round(time.time() - t0, 2)
-    return out
+def t_scoreboard():
+    from nba_api.live.nba.endpoints import scoreboard
+    games = scoreboard.ScoreBoard(timeout=20).games.get_dict()
+    state["final_ids"] = [g["gameId"] for g in games if g.get("gameStatus") == 3]
+    first = games[0]["gameId"] if games else None
+    return f"{len(games)} games today, {len(state['final_ids'])} final, first id {first}"
 
 
-def nba_live_check():
-    out = {"name": "nba_api live ScoreBoard", "ok": False, "error": None,
-           "seconds": None, "rows": None}
-    t0 = time.time()
-    try:
-        from nba_api.live.nba.endpoints import scoreboard
-        games = scoreboard.ScoreBoard(timeout=20).games.get_dict()
-        out["ok"] = True
-        out["rows"] = len(games)
-    except ImportError:
-        out["error"] = "nba_api not installed - skipped"
-    except Exception as e:
-        out["error"] = type(e).__name__ + ": " + str(e)[:80]
-    out["seconds"] = round(time.time() - t0, 2)
-    return out
+def box(game_id):
+    def f():
+        from nba_api.live.nba.endpoints import boxscore
+        g = boxscore.BoxScore(game_id=game_id, timeout=20).get_dict()["game"]
+        st = g["homeTeam"]["statistics"]
+        have = [k for k in WANT if k in st]
+        return (f"{game_id} status={g.get('gameStatusText')!r} "
+                f"fields {len(have)}/{len(WANT)}: {have}")
+    return f
 
 
-def network_label():
-    try:
-        r = urllib.request.urlopen(urllib.request.Request(
-            "https://ipinfo.io/json", headers=PLAIN_HEADERS), timeout=10)
-        d = json.loads(r.read())
-        return f'{d.get("org", "?")} / {d.get("country", "?")}'
-    except Exception as e:
-        return "unknown (" + type(e).__name__ + ")"
+def t_box_today():
+    ids = state.get("final_ids")
+    if not ids:
+        raise RuntimeError("no final game on today's scoreboard to test")
+    return box(ids[0])()
+
+
+def t_odds():
+    from nba_api.live.nba.endpoints import odds
+    d = odds.Odds(timeout=20).get_dict()
+    return f"top-level keys {list(d)[:6]}, games={len(d.get('games', []))}"
+
+
+def t_schedule():
+    from nba_api.live.nba.library.http import NBALiveHTTP
+    h = dict(getattr(NBALiveHTTP, "headers", None) or {})
+    if not h:
+        names = [a for a in dir(NBALiveHTTP) if not a.startswith("_")]
+        raise RuntimeError(f"no headers attr; attrs={names}")
+    d = get_json("https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json", h, 25)
+    dates = d["leagueSchedule"]["gameDates"]
+    return f"{len(dates)} game dates; header names {sorted(h)}"
+
+
+def t_espn_day():
+    d = get_json(ESPN + "/scoreboard?dates=20261215")
+    ev = d.get("events", [])
+    state["espn_event"] = ev[0]["id"] if ev else None
+    return f"{len(ev)} events on 2026-12-15"
+
+
+def t_espn_hist():
+    d = get_json(ESPN + "/scoreboard?dates=20250115")
+    return f"{len(d.get('events', []))} events on 2025-01-15"
+
+
+def t_espn_box():
+    eid = state.get("espn_event")
+    if not eid:
+        raise RuntimeError("no ESPN event id from previous step")
+    d = get_json(ESPN + f"/summary?event={eid}")
+    teams = d.get("boxscore", {}).get("teams", [])
+    names = [s.get("name") for s in teams[0].get("statistics", [])] if teams else []
+    return f"event {eid}: {len(teams)} teams, stat names {names[:20]}"
+
+
+def t_espn_inj():
+    d = get_json(ESPN + "/injuries")
+    teams = d.get("injuries", [])
+    n = sum(len(t.get("injuries", [])) for t in teams)
+    return f"{len(teams)} teams, {n} injury entries"
 
 
 def main():
-    results = []
-    results.append(probe("cdn.nba.com scoreboard",
-                         "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json",
-                         PLAIN_HEADERS))
-    results.append(probe("cdn.nba.com season schedule",
-                         "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
-                         PLAIN_HEADERS, timeout=25))
-    results.append(probe("cdn.nba.com boxscore 2024-25 g1",
-                         "https://cdn.nba.com/static/json/liveData/boxscore/boxscore_0022400001.json",
-                         PLAIN_HEADERS))
-    results.append(probe("cdn.nba.com boxscore 2025-26 g1",
-                         "https://cdn.nba.com/static/json/liveData/boxscore/boxscore_0022500001.json",
-                         PLAIN_HEADERS))
-    results.append(probe("stats.nba.com leaguegamelog (raw)", STATS_URL, NBA_STATS_HEADERS, timeout=20))
-    results.append(nba_api_check())
-    results.append(probe("ESPN scoreboard",
-                         "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
-                         PLAIN_HEADERS))
-    results.append(probe("ESPN injuries (candidate, unverified)",
-                         "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries",
-                         PLAIN_HEADERS))
-
-    results.append(probe_requests(
-        "cdn.nba.com scoreboard (requests)",
-        "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json",
-        PLAIN_HEADERS))
-    results.append(probe_requests(
-        "cdn.nba.com schedule (requests)",
-        "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
-        PLAIN_HEADERS, timeout=25))
-    results.append(probe_requests(
-        "ESPN scoreboard (requests)",
-        "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
-        PLAIN_HEADERS))
-    results.append(nba_live_check())
-
-    k = os.environ.get("ODDS_API_KEY", "").strip()
-    if k:
-        results.append(probe("The Odds API /v4/sports (0 credits)",
-                             f"https://api.the-odds-api.com/v4/sports?apiKey={k}",
-                             PLAIN_HEADERS, keep_headers=("x-requests-remaining", "x-requests-used"),
-                             secret=True))
-    k = os.environ.get("BDL_API_KEY", "").strip()
-    if k:
-        h = dict(PLAIN_HEADERS)
-        h["Authorization"] = k
-        results.append(probe("BALLDONTLIE /v1/teams", "https://api.balldontlie.io/v1/teams", h,
-                             secret=True))
-
+    steps = [
+        ("nba_api live ScoreBoard", t_scoreboard),
+        ("nba_api live BoxScore (today final)", t_box_today),
+        ("nba_api live BoxScore 2024-25 g1", box("0022400001")),
+        ("nba_api live BoxScore 2025-26 g1", box("0022500001")),
+        ("nba_api live Odds", t_odds),
+        ("cdn schedule w/ nba_api headers", t_schedule),
+        ("ESPN scoreboard 2026-12-15", t_espn_day),
+        ("ESPN scoreboard 2025-01-15", t_espn_hist),
+        ("ESPN game summary/box score", t_espn_box),
+        ("ESPN injuries", t_espn_inj),
+    ]
+    results = [run(n, f) for n, f in steps]
     print(f"Python {platform.python_version()} on {platform.system()}")
-    print("Network:", network_label())
     print("-" * 78)
     for r in results:
-        flag = "OK  " if r["ok"] else "FAIL"
-        extra = r.get("error") or f'HTTP {r.get("status")}, {r.get("bytes")} bytes'
-        if r.get("rows") is not None:
-            extra = f'{r["rows"]} rows'
-        print(f'{flag} {r["name"]:<42} {str(r["seconds"]) + "s":>7}  {extra}')
-        if r.get("headers"):
-            print("       headers:", r["headers"])
+        print(f'{"OK  " if r["ok"] else "FAIL"} {r["name"]:<38} {r["seconds"]:>6}s  {r["info"]}')
     print("-" * 78)
     print("PROBE_JSON:", json.dumps(results))
     return 0
