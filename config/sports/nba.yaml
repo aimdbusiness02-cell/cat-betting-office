@@ -1,0 +1,7 @@
+sport: nba
+season: "2026-27"            # TODO confirm current season string when schedule ingestion is built
+markets: [h2h, spreads, totals]
+snapshot_windows:
+  morning_et: "10:00"
+  pretip_minutes_before: 45
+  closing_minutes_before: 8   # must precede tip; provider delay is ~5 min

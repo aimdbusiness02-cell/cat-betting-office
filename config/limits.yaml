@@ -1,0 +1,31 @@
+# Free-tier limits and OUR OWN spending caps. Code reads this file; nothing here is hard-coded in code.
+# PERISHABLE: re-verify before relying on any number (see docs/ARCHITECTURE.md section 2).
+verified_on: 2026-12-19
+
+odds:
+  therundown:
+    # Source: usage headers measured on our own calls (2026-12-20), plus provider docs.
+    daily_points: 20000
+    monthly_points: 200000
+    requests_per_second: 1
+    delay_seconds: 300            # free tier data is delayed ~5 min
+    our_daily_cap_points: 3000    # self-imposed, well under the provider cap
+    our_monthly_cap_points: 100000
+    assumed_cost_per_call: 250    # ESTIMATE until re-measured on a live slate
+  the_odds_api:
+    # Source: x-requests-remaining headers measured 2026-12-20: 3 credits per NBA call, 3 markets, 1 region
+    monthly_credits: 500
+    cost_per_call: 3
+    our_monthly_cap_credits: 400  # keep a reserve
+    our_daily_cap_credits: 15
+
+llm:
+  # Source: provider pages checked 2026-12-19; several are unpublished or change without notice.
+  groq:       {rpm: 10, rpd: 100, tpm: 8000, tpd: 200000}
+  gemini_flash_lite: {rpm: 15, rpd: 500}   # third-party measured, not official
+  gemini_flash:      {rpm: 5,  rpd: 20}    # third-party measured, not official
+  openrouter_free:   {rpm: 20, rpd: 50}
+  safety_margin: 0.8            # use at most 80% of any limit
+
+reserves:
+  pretip_fraction: 0.25         # share of each daily budget held back for the pre-tip window
