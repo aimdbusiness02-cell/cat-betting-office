@@ -10,7 +10,7 @@ Every external limit below was checked on 2026-12-19 and must live in `config/li
 | Compute | GitHub Actions scheduled jobs | Free, no card, no ops. Oracle VM free tier was halved in 2026 and reclaims idle VMs. |
 | Database | Supabase Postgres (free) | Postgres + Realtime for the UI. Neon free is the fallback if we outgrow 500 MB. |
 | Front end | Vite + TypeScript + Phaser on Cloudflare Pages | Unlimited bandwidth, 500 builds/mo. GitHub Pages is the fallback. |
-| Stats source | cdn.nba.com static JSON (schedule, box scores) + nba_api live module; stats.nba.com only from a home PC | stats.nba.com reportedly ignores many cloud IP ranges. See section 3. |
+| Stats source | Cloud: nba_api live module (cdn.nba.com: schedule, scoreboard, box scores) + ESPN public JSON (fallback, injuries). Home PC: stats.nba.com via nba_api for backfill only. | Measured 2026-12-19: stats.nba.com times out from GitHub runners but works from the PH home PC; ESPN and cdn.nba.com are the reverse. See section 3. |
 | Odds source | Decide after Phase 0 probe: TheRundown free (primary candidate) vs The Odds API free (cross-check) | Odds API free = 500 credits/mo. Rundown free = 20,000 data points/day but 3 books and 5-min delay. |
 | LLMs | Own gateway over Groq, Gemini, OpenRouter `:free`, Cloudflare Workers AI, then rule-based fallback | No single free tier can carry the load. Limits changed repeatedly in 2026. |
 | History | Forward-only odds history (our own snapshots) | Free tiers have no historical odds. Never back-fill from current odds. |
@@ -23,10 +23,10 @@ Treat all numbers as perishable. Several moved in the last 6 weeks.
 | Source | Limit | Signup | Notes | Source URL |
 |---|---|---|---|---|
 | nba_api (wraps stats.nba.com + cdn.nba.com) | No key, no published quota; throttles rapid requests | none | PyPI says stats.nba.com does not respond to many cloud ranges (AWS, GCP, Azure, Colab). Live endpoints (ScoreBoard, BoxScore, PlayByPlay, Odds) come from cdn.nba.com. | pypi.org/project/nba-api |
-| cdn.nba.com static JSON | none published | none | Community reports say no bot protection. Unofficial and undocumented, so it can change. | github.com/swar/nba_api/issues/665 |
+| cdn.nba.com static JSON | none published | none | MEASURED: plain requests got 403 "Access Denied" from both GitHub and the PH home PC. From GitHub, nba_api's live module (it sends its own headers) worked: scoreboard, box scores (2024-25 and 2025-26 game 1, fields points/FGA/FTA/OREB/TOV present), season schedule JSON (177 game dates). From the PH home PC everything on cdn.nba.com is 403. Unofficial, can change. | github.com/swar/nba_api/issues/665 |
 | BALLDONTLIE | Free: 5 req/min | free account + key | Free tier = basic endpoints only (teams, players, games). Stats/injuries/standings need ALL-STAR ($9.99/mo). Older "no key" claims are outdated. | nba.balldontlie.io |
 | API-Ninjas | Free plan: current-season schedule, final scores, standings, rosters. Monthly call cap not found. | free key, no card | Commercial use not permitted on free. | api-ninjas.com/api/nba |
-| ESPN public JSON | undocumented | none | Unofficial. Candidate for injuries. Verify in probe. | (probe) |
+| ESPN public JSON | undocumented | none | MEASURED from GitHub: scoreboard by date (incl. 2025-01-15), per-game summary with team box stats, injuries (30 teams, 116 entries). 403 from the PH home PC. Unofficial. Injury freshness/quality not yet checked. | (probe 2026-12-19) |
 
 ### Odds
 | Source | Free limit | Signup | Notes | Source URL |
@@ -62,12 +62,20 @@ Pooling = our own gateway (section 5). We will not create multiple accounts to m
 Evidence
 - nba_api's own PyPI page says stats.nba.com throttles rapid requests and does not respond to many cloud ranges.
 - A GitHub-workflow timeout report exists (Stack Overflow mirror, 2022). A community comment says stats.nba.com also uses TLS fingerprinting; cdn.nba.com live endpoints are not protected.
-- GitHub-hosted runners run on Azure, which is in the reported blocked set.
+- The GitHub runner's network measured as Amazon (AWS), US.
 
-Not tested by me: my sandbox blocks nba.com hosts. `probe/probe_endpoints.py` tests this from your PC and from a GitHub runner. Phase 0 is not closed until both outputs are in.
+Measured 2026-12-19 (probe run from the PH home PC, ISP Converge ICT, and from a GitHub runner):
+| Endpoint | Home PC | GitHub runner |
+|---|---|---|
+| stats.nba.com via nba_api LeagueGameLog | OK, 2,460 rows, 13-26 s | TIMEOUT (20 s) |
+| cdn.nba.com via nba_api live (ScoreBoard, BoxScore, schedule JSON) | 403 | OK (12 games, box scores 2024-25 and 2025-26, 177 schedule dates) |
+| cdn.nba.com raw requests, plain headers | 403 | 403 |
+| ESPN scoreboard / summary / injuries | 403 | OK |
+| nba_api live Odds | not tested | returns 24 entries; books/markets/usefulness unknown |
+Caveats: one run each; single sample games for box scores; endpoints are unofficial and can change or block at any time.
 
 Handling (in order)
-1. Daily pipeline uses only endpoints that need no stats.nba.com: `cdn.nba.com` season schedule JSON, scoreboard, and per-game box scores (team box lines are enough for an opponent-adjusted baseline: points, FGA, FTA, OREB, TOV, possessions estimate).
+1. Daily cloud pipeline uses nba_api's live module (cdn.nba.com): season schedule, scoreboard, per-game box scores (team box lines are enough for an opponent-adjusted baseline: points, FGA, FTA, OREB, TOV, possessions estimate). ESPN is the fallback source and the injury source.
 2. Historical backfill and any stats.nba.com-only table runs on your PC (residential IP) from VS Code, pushing to Supabase. One-off, then weekly.
 3. `SourceRouter` in code: each dataset has an ordered source list (cdn -> ESPN -> BALLDONTLIE free -> stats.nba.com). Failure marks the source degraded and the event stream shows it.
 4. `NBA_API_PROXY` / paid proxies: not used (free proxies are unreliable and violate the free rule).
