@@ -34,6 +34,20 @@ def fetch_rows(season: str, tries: int = 3) -> list[dict]:
     raise RuntimeError(f"LeagueGameLog {season} failed: {last}")
 
 
+def compare_with_live(conn, stats) -> tuple[list[str], int]:
+    """Before stats.nba.com rows overwrite live-feed rows, check the two sources agree."""
+    live = {(r[0], r[1]): r[2:] for r in conn.execute(
+        "select game_id, team_id, pts, fga, fta, oreb, tov from game_team_stats"
+        " where source='nba_live_boxscore'")}
+    diffs = []
+    for r in stats:
+        k = (r["game_id"], r["team_id"])
+        if k in live and tuple(live[k]) != (r["pts"], r["fga"], r["fta"], r["oreb"], r["tov"]):
+            diffs.append(f"{k[0]} team {k[1]}: live {tuple(live[k])} vs stats.nba.com "
+                         f"{(r['pts'], r['fga'], r['fta'], r['oreb'], r['tov'])}")
+    return diffs, sum(1 for r in stats if (r["game_id"], r["team_id"]) in live)
+
+
 def save(conn, games, stats) -> None:
     with conn.cursor() as cur:
         cur.executemany(
@@ -75,6 +89,15 @@ def main() -> None:
                 (season,))
             rows = fetch_rows(season)
             games, stats, problems = parse_game_log(rows, season)
+            diffs, compared = compare_with_live(conn, stats)
+            if compared:
+                print(f"  live-feed vs stats.nba.com: {compared} team rows compared, {len(diffs)} differ")
+                for d in diffs[:5]:
+                    print("   DIFF:", d)
+                if diffs:
+                    emit(conn, agent="auditor", department="records", action="source_mismatch", state="working",
+                         message=f"{len(diffs)} live-feed rows differ from stats.nba.com", severity="warn",
+                         payload={"diffs": diffs[:20]})
             save(conn, games, stats)
             detail = f'{{"rows": {len(rows)}, "games": {len(games)}, "problems": {len(problems)}}}'
             conn.execute(

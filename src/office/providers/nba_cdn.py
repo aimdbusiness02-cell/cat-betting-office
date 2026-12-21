@@ -14,3 +14,9 @@ def fetch_schedule() -> dict:
     r = requests.get(SCHEDULE_URL, headers=headers, timeout=30)
     r.raise_for_status()
     return r.json()
+
+
+def fetch_boxscore(game_id: str) -> dict:
+    """Live-feed box score (verified on a runner 2026-12-19: team statistics hold the 5 fields we need)."""
+    from nba_api.live.nba.endpoints import boxscore
+    return boxscore.BoxScore(game_id=game_id, timeout=30).get_dict()["game"]

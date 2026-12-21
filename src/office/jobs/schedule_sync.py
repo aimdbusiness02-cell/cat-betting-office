@@ -8,6 +8,7 @@ import json
 
 from office.core.db import connect
 from office.core.events import emit
+from office.gateway import budget
 from office.providers import nba_cdn
 from office.sports.nba.schedule import parse_schedule
 
@@ -25,6 +26,7 @@ UPSERT = (
 def main() -> int:
     data = nba_cdn.fetch_schedule()
     with connect() as conn:
+        budget.record(conn, "nba_cdn", units=1, ok=True, department="stats")
         known = {r[0] for r in conn.execute("select team_id from teams")}
         before = conn.execute("select count(*) from games").fetchone()[0]
         games, problems, skipped = parse_schedule(data, known)

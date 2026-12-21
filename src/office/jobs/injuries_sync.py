@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from office.core.db import connect
 from office.core.events import emit
+from office.gateway import budget
 from office.providers import espn
 from office.sports.nba.injuries import diff_observations, parse_injuries
 from office.sports.nba.teams_match import build_index
@@ -11,6 +12,7 @@ from office.sports.nba.teams_match import build_index
 def main() -> int:
     data = espn.fetch_injuries()
     with connect() as conn:
+        budget.record(conn, "espn", units=1, ok=True, department="research")
         index = build_index([(r[0], r[1]) for r in conn.execute("select team_id, name from teams")])
         rows, problems = parse_injuries(data, index)
         latest = {(r[0], r[1]): (r[2], r[3]) for r in conn.execute(

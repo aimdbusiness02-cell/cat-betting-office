@@ -18,6 +18,9 @@ jobs:
       - run: pip install -e .
       - name: Schedule
         run: python -m office.jobs.schedule_sync
+      - name: Results (box scores)
+        if: always()
+        run: python -m office.jobs.results_sync
       - name: Link odds events to games
         if: always()
         run: python -m office.jobs.link_events
