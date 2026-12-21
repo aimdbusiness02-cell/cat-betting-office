@@ -8,16 +8,18 @@ odds:
     daily_points: 20000
     monthly_points: 200000
     requests_per_second: 1
-    delay_seconds: 300            # free tier data is delayed ~5 min
-    our_daily_cap_points: 3000    # self-imposed, well under the provider cap
-    our_monthly_cap_points: 100000
+    delay_seconds: 300            # free tier data is delayed ~5 min (header x-data-delay-seconds)
+    usage_header: x-datapoints    # cost of ONE call; measured 2026-12-20 (96-102 for a 5-event day)
+    our_daily_cap: 3000    # self-imposed, well under the provider cap
+    our_monthly_cap: 100000
     assumed_cost_per_call: 250    # ESTIMATE until re-measured on a live slate
   the_odds_api:
     # Source: x-requests-remaining headers measured 2026-12-20: 3 credits per NBA call, 3 markets, 1 region
     monthly_credits: 500
     cost_per_call: 3
-    our_monthly_cap_credits: 400  # keep a reserve
-    our_daily_cap_credits: 15
+    assumed_cost_per_call: 3
+    our_monthly_cap: 400  # keep a reserve
+    our_daily_cap: 15
 
 llm:
   # Source: provider pages checked 2026-12-19; several are unpublished or change without notice.

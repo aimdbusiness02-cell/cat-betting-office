@@ -1,0 +1,5 @@
+# Sportsbook ids per provider. Measured 2026-12-20: TheRundown FREE tier returned only these three
+# (Pinnacle id 3 was requested and NOT returned).
+therundown:
+  request_affiliate_ids: [19, 22, 23]
+  affiliates: {19: draftkings, 22: betmgm, 23: fanduel}

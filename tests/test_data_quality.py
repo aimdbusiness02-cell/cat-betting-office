@@ -48,3 +48,48 @@ def test_neutral_site_games_are_rare(conn):
     rows = conn.execute("select season, count(*) from games where neutral_site group by season").fetchall()
     for season, n in rows:
         assert n <= 15, (season, n)
+
+
+# ---- odds consistency: catches swapped home/away or over/under in the parser ----
+
+def _n(conn, sql):
+    return conn.execute(sql).fetchone()[0]
+
+
+def test_odds_overround_in_plausible_range(conn):
+    bad = _n(conn, """select count(*) from (
+        select sum(1/price_decimal) s from odds_lines
+        group by snapshot_id, provider_event_id, book, market having count(*)=2) t
+        where s < 1.0 or s > 1.12""")
+    assert bad == 0
+
+
+def test_spread_lines_are_mirror_images_and_totals_share_one_line(conn):
+    assert _n(conn, """select count(*) from (select sum(line) s from odds_lines where market='spreads'
+        group by snapshot_id, provider_event_id, book having count(*)=2) t where abs(s) > 1e-9""") == 0
+    assert _n(conn, """select count(*) from (select min(line) a, max(line) b from odds_lines
+        where market='totals' group by snapshot_id, provider_event_id, book having count(*)=2) t
+        where a <> b""") == 0
+
+
+def test_moneyline_favorite_matches_spread_sign(conn):
+    """If home is the moneyline favorite its spread must not be positive (and vice versa).
+
+    Only checked for spreads of 3+ points. Under that (near pick'em) one book's moneyline can
+    legitimately lean the other way: seen 2026-12-20 OKC@ATL, FanDuel ML vs its own -1.5 spread,
+    while the other two books agreed. Swapped home/away would fail on every book, not one."""
+    bad = _n(conn, """select count(*) from odds_lines hm
+        join odds_lines am on am.snapshot_id=hm.snapshot_id and am.provider_event_id=hm.provider_event_id
+             and am.book=hm.book and am.market='h2h' and am.side='away'
+        join odds_lines sp on sp.snapshot_id=hm.snapshot_id and sp.provider_event_id=hm.provider_event_id
+             and sp.book=hm.book and sp.market='spreads' and sp.side='home'
+        where hm.market='h2h' and hm.side='home' and abs(sp.line) >= 3
+          and ((hm.price_decimal < am.price_decimal and sp.line > 0)
+            or (hm.price_decimal > am.price_decimal and sp.line < 0))""")
+    assert bad == 0
+
+
+def test_every_priced_event_has_matched_teams(conn):
+    assert _n(conn, """select count(*) from provider_events pe where exists
+        (select 1 from odds_lines o where o.provider_event_id=pe.provider_event_id)
+        and (home_team_id is null or away_team_id is null)""") == 0
