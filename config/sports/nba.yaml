@@ -1,7 +1,18 @@
 sport: nba
-season: "2026-27"            # TODO confirm current season string when schedule ingestion is built
+season: "2026-27"
 markets: [h2h, spreads, totals]
-snapshot_windows:
-  morning_et: "10:00"
-  pretip_minutes_before: 45
-  closing_minutes_before: 8   # must precede tip; provider delay is ~5 min
+
+# Scheduler cadence (office.jobs.planner). Minutes unless stated.
+tick:
+  morning_et_hour: 10            # first morning snapshot at/after this Eastern hour, once per ET date
+  pretip_window_minutes: [30, 60]   # snapshot when a tip-off is this many minutes away
+  # Closing: provider data is ~5 min delayed (x-data-delay-seconds=300), so a snapshot at T-2..T-10
+  # reflects the market at about T-7..T-15. Never later than T-2: after tip, books switch to in-play lines.
+  # A snapshot is taken on every tick inside this window; the last one before tip is the closing reference.
+  closing_window_minutes: [2, 10]
+  active_lookahead_hours: 24     # "active" = a game within this look-ahead (or started <6 h ago, not final)
+  schedule_sync_minutes_active: 20
+  schedule_sync_minutes_idle: 720
+  injuries_minutes_active: 60
+  injuries_minutes_idle: 360
+  results_minutes: 5

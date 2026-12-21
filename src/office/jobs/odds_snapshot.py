@@ -21,12 +21,12 @@ from office.sports.nba.odds_parse import parse_events
 PROVIDER = "therundown"
 
 
-def run(window: str) -> int:
+def run(window: str, dates: list[dt.date] | None = None) -> int:
     priority = 0 if window in ("pretip", "closing") else 1
     cfg, bk = limits()["odds"][PROVIDER], books()[PROVIDER]
     affiliates = {int(k): v for k, v in bk["affiliates"].items()}
     today = dt.datetime.now(dt.timezone.utc).date()
-    days = [today, today + dt.timedelta(days=1)]
+    days = list(dates) if dates else [today, today + dt.timedelta(days=1)]
     ev_all, lines_all, problems_all, units_total, hdrs, metas = {}, [], [], 0.0, {}, []
     any_estimated = False
 
@@ -118,4 +118,6 @@ def run(window: str) -> int:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--window", default="adhoc", choices=["morning", "pretip", "closing", "adhoc"])
-    raise SystemExit(run(ap.parse_args().window))
+    ap.add_argument("--dates", nargs="*", help="UTC dates YYYY-MM-DD (default: today and tomorrow)")
+    a = ap.parse_args()
+    raise SystemExit(run(a.window, [dt.date.fromisoformat(d) for d in a.dates] if a.dates else None))
