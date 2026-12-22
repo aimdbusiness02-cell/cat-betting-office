@@ -22,7 +22,8 @@ def american_to_decimal(price: int) -> float:
 
 def match_team(mascot: str, teams: list[tuple[str, str]]) -> str | None:
     """Match by trailing words of our full team name (e.g. 'Nets' != 'Hornets'). None if not unique."""
-    m = (mascot or "").lower().split()
+    # TheRundown writes "Trailblazers" (one word); the NBA writes "Trail Blazers".
+    m = (mascot or "").lower().replace("trailblazers", "trail blazers").split()
     if not m:
         return None
     hits = [tid for tid, name in teams if name.lower().split()[-len(m):] == m]

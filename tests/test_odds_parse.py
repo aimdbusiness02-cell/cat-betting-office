@@ -56,6 +56,7 @@ def test_decimal_conversion_hand_calc():
 def test_team_match_uses_whole_trailing_words():
     assert match_team("Nets", TEAMS) == "1"          # must not match 'Hornets'
     assert match_team("Trail Blazers", TEAMS) == "4"
+    assert match_team("Trailblazers", TEAMS) == "4"   # provider spelling
     assert match_team("Knicks", TEAMS) is None and match_team("", TEAMS) is None
 
 
