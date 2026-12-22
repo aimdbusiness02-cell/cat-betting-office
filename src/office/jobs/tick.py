@@ -28,7 +28,12 @@ def execute(task: Task) -> tuple[bool, dict]:
     if task.kind == "snapshot":
         from office.jobs import odds_snapshot
         rc = odds_snapshot.run(task.window, list(task.dates))
-        return rc == 0, {"rc": rc}
+        if rc == 0:
+            # Attach the new odds lines to our games. Database only, no provider call, so it costs no budget.
+            from office.jobs import link_events
+            link_rc = link_events.main()   # 1 = some events could not be linked; details are in events
+            return True, {"rc": rc, "link_rc": link_rc}
+        return False, {"rc": rc}
     if task.kind == "schedule":
         from office.jobs import schedule_sync as m
     elif task.kind == "results":
