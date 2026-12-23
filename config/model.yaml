@@ -1,0 +1,8 @@
+# Search ranges for walk-forward tuning (these are ranges to search, NOT chosen values).
+# The chosen values are written here after the tuning run, with the sample size, and then frozen.
+tuning:
+  seasons: ["2023-24", "2024-25"]       # tune only on these; later seasons are for evaluation
+  lambda_grid: [1, 3, 10, 30, 100, 300]
+  halflife_days_grid: [30, 60, 120, 240, 100000]    # 100000 = no decay
+  min_games_before_predicting: 200      # skip the first days of each tuning season: not enough data to fit
+chosen: null
