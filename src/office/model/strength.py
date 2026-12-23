@@ -66,30 +66,50 @@ def _row(model_teams: dict[str, int], home_id: str, away_id: str, neutral: bool,
     return x
 
 
-def fit(games: list[GameRow], *, as_of: dt.date, lam: float, halflife_days: float) -> StrengthModel:
-    if lam <= 0 or halflife_days <= 0:
-        raise ValueError("lam and halflife_days must be positive")
-    used = [g for g in games if g.date < as_of and g.margin is not None]   # <- the leakage guard
-    if not used:
-        raise ValueError("no games before as_of")
-    teams = sorted({g.home_id for g in used} | {g.away_id for g in used})
+@dataclass
+class Prepared:
+    """All games turned into arrays once, so a walk-forward run can refit thousands of times quickly."""
+    teams: list[str]
+    x: np.ndarray            # (n_games, 1 + n_teams): home term, then +1 home / -1 away team columns
+    y: np.ndarray            # margins
+    day: np.ndarray          # game date as an ordinal day number
+
+
+def prepare(games: list[GameRow]) -> Prepared:
+    rows = [g for g in games if g.margin is not None]
+    if not rows:
+        raise ValueError("no games")
+    teams = sorted({g.home_id for g in rows} | {g.away_id for g in rows})
     ix = {t: i for i, t in enumerate(teams)}
     p = 1 + len(teams)
-    x = np.vstack([_row(ix, g.home_id, g.away_id, g.neutral, p) for g in used])
-    y = np.array([g.margin for g in used], dtype=float)
-    age = np.array([(as_of - g.date).days for g in used], dtype=float)
-    w = 0.5 ** (age / halflife_days)
+    x = np.vstack([_row(ix, g.home_id, g.away_id, g.neutral, p) for g in rows])
+    return Prepared(teams=teams, x=x, y=np.array([g.margin for g in rows], dtype=float),
+                    day=np.array([g.date.toordinal() for g in rows]))
+
+
+def fit_prepared(prep: Prepared, *, as_of: dt.date, lam: float, halflife_days: float) -> StrengthModel:
+    if lam <= 0 or halflife_days <= 0:
+        raise ValueError("lam and halflife_days must be positive")
+    mask = prep.day < as_of.toordinal()                   # <- the leakage guard: strictly before as_of
+    if not mask.any():
+        raise ValueError("no games before as_of")
+    x, y = prep.x[mask], prep.y[mask]
+    w = 0.5 ** ((as_of.toordinal() - prep.day[mask]) / halflife_days)
+    p = x.shape[1]
     xtwx = x.T @ (w[:, None] * x)
     pen = np.eye(p) * lam
-    pen[0, 0] = 0.0                                   # home advantage is not shrunk
-    a = xtwx + pen
-    a_inv = np.linalg.inv(a)
+    pen[0, 0] = 0.0                                       # home advantage is not shrunk
+    a_inv = np.linalg.inv(xtwx + pen)
     coef = a_inv @ (x.T @ (w * y))
     resid = y - x @ coef
     rmse = float(np.sqrt(np.sum(w * resid ** 2) / np.sum(w)))
-    return StrengthModel(teams=teams, theta=coef[1:], beta=float(coef[0]), lam=lam, halflife_days=halflife_days,
-                         as_of=as_of, n_games=len(used), eff_n=float(w.sum()), a_inv=a_inv, xtwx=xtwx,
-                         resid_rmse_in_sample=rmse)
+    return StrengthModel(teams=prep.teams, theta=coef[1:], beta=float(coef[0]), lam=lam,
+                         halflife_days=halflife_days, as_of=as_of, n_games=int(mask.sum()),
+                         eff_n=float(w.sum()), a_inv=a_inv, xtwx=xtwx, resid_rmse_in_sample=rmse)
+
+
+def fit(games: list[GameRow], *, as_of: dt.date, lam: float, halflife_days: float) -> StrengthModel:
+    return fit_prepared(prepare(games), as_of=as_of, lam=lam, halflife_days=halflife_days)
 
 
 def expected_margin(m: StrengthModel, home_id: str, away_id: str, neutral: bool) -> float:

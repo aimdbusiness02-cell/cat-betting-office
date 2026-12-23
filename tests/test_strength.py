@@ -48,7 +48,9 @@ def test_no_leakage_games_on_or_after_as_of_change_nothing():
     base = fit([g for g in games if g.date < cut], as_of=cut, lam=10, halflife_days=60)
     with_future = fit(games, as_of=cut, lam=10, halflife_days=60)      # extra games dated >= cut are present
     assert with_future.n_games == base.n_games
-    assert np.allclose(with_future.theta, base.theta) and with_future.beta == base.beta
+    for team in base.teams:                      # compare by team id (the team lists can differ in length)
+        assert with_future.theta[with_future.teams.index(team)] == pytest.approx(base.theta[base.teams.index(team)])
+    assert with_future.beta == pytest.approx(base.beta)
     # a game on the as_of date itself is also excluded
     same_day = [g for g in games if g.date == cut]
     assert same_day and all(g.date >= cut for g in same_day)
