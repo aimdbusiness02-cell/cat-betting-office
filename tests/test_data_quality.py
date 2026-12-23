@@ -93,3 +93,9 @@ def test_every_priced_event_has_matched_teams(conn):
     assert _n(conn, """select count(*) from provider_events pe where exists
         (select 1 from odds_lines o where o.provider_event_id=pe.provider_event_id)
         and (home_team_id is null or away_team_id is null)""") == 0
+
+
+def test_no_odds_line_of_a_linked_event_lacks_its_game(conn):
+    assert _n(conn, """select count(*) from odds_lines o join provider_events pe
+        on pe.provider_event_id=o.provider_event_id
+        where o.game_id is null and pe.game_id is not null""") == 0

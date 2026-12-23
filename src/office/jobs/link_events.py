@@ -36,10 +36,15 @@ def main() -> int:
                 conn.execute("update odds_lines set game_id=%s where provider_event_id=%s and game_id is null",
                              (gid, eid))
                 linked += 1
+        # Later snapshots add new lines for events that are already linked. Give those lines their game too.
+        filled = conn.execute(
+            "update odds_lines o set game_id = pe.game_id from provider_events pe"
+            " where o.provider_event_id = pe.provider_event_id and o.game_id is null"
+            " and pe.game_id is not null").rowcount
         emit(conn, agent="odds_clerk", department="stats", action="link_events", state="working",
              message=f"Linked {linked} of {len(evs)} unlinked odds events", payload={"problems": problems[:20]})
         conn.commit()
-    print(f"unlinked events: {len(evs)} | linked now: {linked} | problems: {len(problems)}")
+    print(f"unlinked events: {len(evs)} | linked now: {linked} | lines filled: {filled} | problems: {len(problems)}")
     for p in problems[:8]:
         print("   ", p)
     return 1 if problems else 0
