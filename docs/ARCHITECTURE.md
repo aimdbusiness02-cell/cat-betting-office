@@ -1,4 +1,4 @@
-# Cat Betting Office: Phase 0 Architecture
+# CB Office: Phase 0 Architecture
 
 Status: Phase 0 draft, 2026-12-19. Paper betting only. Free tiers only.
 Every external limit below was checked on 2026-12-19 and must live in `config/limits.yaml` (with `source_url` and `verified_on`), never in code.
@@ -267,7 +267,7 @@ Opponent-adjusted team strength: ridge regression on score margin with home-cour
 ## 10. Repo layout (VS Code)
 
 ```
-cat-betting-office/
+cb-office/
   README.md
   pyproject.toml            # ruff, pytest, deps
   .env.example              # keys listed, no values
