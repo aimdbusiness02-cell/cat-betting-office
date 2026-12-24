@@ -1,0 +1,6 @@
+# Paper bankroll rules (decision 6). Change numbers here, never in code.
+starting_bankroll: 10000        # pesos
+kelly_fraction: 0.25            # quarter-Kelly
+max_bet_fraction: 0.02          # per bet, of current bankroll
+max_day_fraction: 0.05          # per day, of the bankroll at the start of the day
+min_stake: 10                   # pesos; smaller stakes are skipped
