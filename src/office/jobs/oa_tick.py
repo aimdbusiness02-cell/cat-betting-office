@@ -15,6 +15,7 @@ import yaml
 
 from office.core.config import ROOT, limits
 from office.core.db import connect
+from office.betting import oa_settle
 from office.core.events import emit
 from office.gateway import budget
 from office.jobs import runlog
@@ -27,6 +28,10 @@ PROVIDER = "the_odds_api"
 
 def load_cfg() -> dict:
     return yaml.safe_load(Path(ROOT / "config" / "oddsapi.yaml").read_text(encoding="utf-8"))["tick"]
+
+
+def load_settle_cfg() -> dict:
+    return yaml.safe_load(Path(ROOT / "config" / "oddsapi.yaml").read_text(encoding="utf-8"))["settle"]
 
 
 def load_events(conn, now) -> list[Event]:
@@ -112,6 +117,15 @@ def main() -> int:
             for k in claimed:
                 runlog.finish(conn, k[0], k[1], ok, detail)
             (ran if ok else failed).append(t.kind + (f":{t.window}" if t.window else ""))
+        try:   # database only, no credits: closing values for started games, grading for finished ones
+            with conn.transaction():
+                c = oa_settle.record_closes(conn, now, load_settle_cfg())
+                g = oa_settle.grade_finished(conn, now)
+            if g or c["closed"]:
+                print(f"settle: {c} graded={g}")
+        except Exception as e:  # noqa: BLE001
+            failed.append("settle")
+            print(f"settle failed: {type(e).__name__}: {str(e)[:200]}")
         conn.execute("insert into job_runs (job, window_key, status, finished_at) values ('tick',%s,'ok',now())"
                      " on conflict (job, window_key) do update set finished_at=now(), status='ok'", (bucket(now, 5),))
         print(f"ran: {ran} | failed: {failed}")

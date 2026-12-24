@@ -62,13 +62,14 @@ def place_bet(conn, *, now: dt.datetime, bet: dict, rules: kelly.Rules, tz_name:
     game_ref = f"{bet['game_date'].isoformat()}|{bet['home_team']}|{bet['away_team']}"
     row = conn.execute(
         "insert into bets(placed_at, game_ref, game_date, home_team, away_team, tip_time, market, side, line, decimal_odds,"
-        " stake, kelly_full, sizing_reason, p_win, p_lose, p_lo, p_hi, model_id, agent, reasoning, odds_source, odds_snapshot_at)"
-        " values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
+        " stake, kelly_full, sizing_reason, p_win, p_lose, p_lo, p_hi, model_id, agent, reasoning, odds_source, odds_snapshot_at,"
+        " event_id)"
+        " values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)"
         " on conflict (game_ref, market, side, line, agent) do nothing returning bet_id",
         (now, game_ref, bet["game_date"], bet["home_team"], bet["away_team"], bet["tip_time"], m, side, bet.get("line"),
          bet["decimal_odds"], s["stake"], s["kelly_full"], s["reason"], bet["p_win"], bet["p_lose"], bet.get("p_lo"),
          bet.get("p_hi"), bet["model_id"], bet["agent"], bet.get("reasoning"), bet.get("odds_source"),
-         bet.get("odds_snapshot_at"))).fetchone()
+         bet.get("odds_snapshot_at"), bet.get("event_id"))).fetchone()
     if row is None:
         return {"placed": False, "reason": "duplicate bet", "bet_id": None, "stake": 0.0}
     return {"placed": True, "reason": s["reason"], "bet_id": row[0], "stake": s["stake"]}
@@ -95,19 +96,21 @@ def grade_game(conn, *, game_ref: str, home_score: int, away_score: int, final: 
     return n
 
 
-def record_close(conn, *, game_ref: str, market: str, close_line: float | None, close_odds: dict,
+def record_close(conn, *, game_ref: str, market: str, close_line, close_odds: dict,
                  snapshot_at: dt.datetime) -> int:
     """close_odds = {'home': d, 'away': d} or {'over': d, 'under': d}: the two closing prices of that market.
+    close_line is a number, or a dict {side: line} when the two sides have different handicaps (spreads).
     Writes closing prices and CLV (or the reason it is not comparable) on every bet of that game and market."""
     rows = conn.execute("select bet_id, side, line, decimal_odds from bets where game_ref=%s and market=%s",
                         (game_ref, market)).fetchall()
     n = 0
     for bet_id, side, bet_line, d in rows:
         own, other = close_odds[side], close_odds[OTHER[side]]
-        r = clv_mod.clv_for_bet(market, _f(bet_line), close_line, float(d), own, other)
+        cl = close_line.get(side) if isinstance(close_line, dict) else close_line
+        r = clv_mod.clv_for_bet(market, _f(bet_line), cl, float(d), own, other)
         conn.execute("update bets set close_odds_own=%s, close_odds_other=%s, close_line=%s, closing_snapshot_at=%s,"
                      " clv=%s, clv_note=%s where bet_id=%s",
-                     (own, other, close_line, snapshot_at, r["clv"], r["reason"], bet_id))
+                     (own, other, cl, snapshot_at, r["clv"], r["reason"], bet_id))
         n += 1
     return n
 

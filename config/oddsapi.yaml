@@ -10,3 +10,10 @@ tick:
   scores_pending_after_minutes: 240   # a game is due for a results check this long after its tip
   scores_minutes: 480              # at most one results call per 8 hours (2 credits each), only if something is pending
   scores_lookback_hours: 72        # the provider keeps up to 3 days of scores
+
+settle:
+  # Closing reference = average of the two-way de-vigged probabilities of these books, only books quoting BOTH sides of
+  # the SAME line. US-regulated books only (the offshore books are shown in the data but not used for CLV).
+  consensus_books: [draftkings, fanduel, betmgm, betrivers]
+  min_books: 2                       # fewer books at the closing line than this: no CLV for that bet
+  max_close_age_minutes: 15          # the snapshot used as the close must be at most this old at tip-off
