@@ -14,12 +14,14 @@ odds:
     our_monthly_cap: 100000
     assumed_cost_per_call: 250    # ESTIMATE until re-measured on a live slate
   the_odds_api:
-    # Source: x-requests-remaining headers measured 2026-12-20: 3 credits per NBA call, 3 markets, 1 region
+    # Source: x-requests-last headers measured 2026-12-24 (scripts/probe_oddsapi.py) and the-odds-api.com plan page:
+    # free plan 500 credits/month. sports 0, events 0, scores(daysFrom=1) 2, odds with 3 markets x 1 region 3.
     monthly_credits: 500
-    cost_per_call: 3
+    cost_per_call: 3              # odds, 3 markets
+    scores_cost: 2
     assumed_cost_per_call: 3
-    our_monthly_cap: 400  # keep a reserve
-    our_daily_cap: 15
+    our_monthly_cap: 450          # keep a reserve of 50
+    our_daily_cap: 16             # a busy slate: 1 morning + 3 closing odds calls (12) + scores (2)
 
 llm:
   # Source: provider pages checked 2026-12-19; several are unpublished or change without notice.
