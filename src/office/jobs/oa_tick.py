@@ -15,7 +15,7 @@ import yaml
 
 from office.core.config import ROOT, limits
 from office.core.db import connect
-from office.betting import oa_settle
+from office.betting import control_bets, kelly, oa_settle
 from office.core.events import emit
 from office.gateway import budget
 from office.jobs import runlog
@@ -32,6 +32,10 @@ def load_cfg() -> dict:
 
 def load_settle_cfg() -> dict:
     return yaml.safe_load(Path(ROOT / "config" / "oddsapi.yaml").read_text(encoding="utf-8"))["settle"]
+
+
+def load_all_cfg() -> dict:
+    return yaml.safe_load(Path(ROOT / "config" / "oddsapi.yaml").read_text(encoding="utf-8"))
 
 
 def load_events(conn, now) -> list[Event]:
@@ -114,6 +118,18 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001
                 ok, detail = False, {"error": f"{type(e).__name__}: {str(e)[:200]}"}
                 traceback.print_exc(limit=2)
+            if ok and t.kind == "odds" and t.window == "morning":
+                try:   # control bettor: pipeline check only (labelled control_*, excluded from the gates)
+                    allc = load_all_cfg()
+                    bank = yaml.safe_load(Path(ROOT / "config" / "bankroll.yaml").read_text(encoding="utf-8"))
+                    with conn.transaction():
+                        cb = control_bets.run(conn, now, allc["control"], allc["settle"], kelly.rules_from_config(bank),
+                                              float(bank["starting_bankroll"]))
+                    detail["control"] = cb
+                    print(f"  control bets: {cb}")
+                except Exception as e:  # noqa: BLE001
+                    detail["control_error"] = f"{type(e).__name__}: {str(e)[:150]}"
+                    print(f"  control bets failed: {detail['control_error']}")
             for k in claimed:
                 runlog.finish(conn, k[0], k[1], ok, detail)
             (ran if ok else failed).append(t.kind + (f":{t.window}" if t.window else ""))

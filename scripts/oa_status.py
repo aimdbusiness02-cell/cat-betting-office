@@ -59,3 +59,12 @@ with connect() as c:
         "select ts, severity, agent, message from events where severity in ('warn','error') "
         "and ts > now() - interval '24 hours' order by ts desc limit 8").fetchall(),
         lambda r: f"{r[0]:%m-%d %H:%MZ} {r[1]:5s} {r[2]}: {(r[3] or '')[:110]}")
+
+    show("Paper bets by agent (control_* = pipeline check, not a strategy)", c.execute("""
+        select agent, count(*), count(*) filter (where status='graded'), coalesce(sum(stake),0),
+               coalesce(sum(profit),0), avg(clv), count(clv)
+        from bets group by agent order by agent""").fetchall(),
+        lambda r: (f"{r[0]:16s} bets={r[1]} graded={r[2]} staked={float(r[3]):.0f} profit={float(r[4]):+.2f}"
+                   + (f"  avg CLV={float(r[5]) * 100:+.2f}% (n={r[6]})" if r[5] is not None else "  avg CLV: n/a")))
+    show("Bankroll", c.execute("select coalesce(sum(amount),0) from bankroll_ledger").fetchall(),
+         lambda r: f"{float(r[0]):.2f} pesos")

@@ -39,7 +39,8 @@ def _day_bounds(now: dt.datetime, tz_name: str) -> tuple[dt.datetime, dt.datetim
     return start, start + dt.timedelta(days=1)
 
 
-def place_bet(conn, *, now: dt.datetime, bet: dict, rules: kelly.Rules, tz_name: str = "America/New_York") -> dict:
+def place_bet(conn, *, now: dt.datetime, bet: dict, rules: kelly.Rules, tz_name: str = "America/New_York",
+              flat_stake: float | None = None) -> dict:
     """bet needs: game_date, home_team, away_team, tip_time, market, side, line, decimal_odds, p_win, p_lose,
     model_id, agent (optional: p_lo, p_hi, reasoning, odds_source, odds_snapshot_at). Returns
     {'placed': bool, 'reason': str, 'bet_id': int|None, 'stake': float}."""
@@ -56,7 +57,16 @@ def place_bet(conn, *, now: dt.datetime, bet: dict, rules: kelly.Rules, tz_name:
     staked_today = float(conn.execute(
         "select coalesce(sum(stake),0) from bets where placed_at >= %s and placed_at < %s and status <> 'void'",
         (d0, d1)).fetchone()[0])
-    s = kelly.stake(bank, bet["p_win"], bet["p_lose"], bet["decimal_odds"], rules, day_start_bank, staked_today)
+    if flat_stake is not None:
+        # CONTROL bets only (pipeline checks): a fixed stake that bypasses Kelly but still obeys the daily cap.
+        if not str(bet["agent"]).startswith("control_"):
+            raise ValueError("flat stakes are only for agents named control_*")
+        room = rules.max_day_fraction * day_start_bank - staked_today
+        s = ({"stake": float(flat_stake), "kelly_full": None, "reason": "control flat stake"}
+             if room >= flat_stake and bank >= flat_stake else
+             {"stake": 0.0, "kelly_full": None, "reason": "daily exposure cap reached"})
+    else:
+        s = kelly.stake(bank, bet["p_win"], bet["p_lose"], bet["decimal_odds"], rules, day_start_bank, staked_today)
     if s["stake"] <= 0:
         return {"placed": False, "reason": s["reason"], "bet_id": None, "stake": 0.0}
     game_ref = f"{bet['game_date'].isoformat()}|{bet['home_team']}|{bet['away_team']}"
@@ -115,8 +125,10 @@ def record_close(conn, *, game_ref: str, market: str, close_line, close_odds: di
     return n
 
 
-def summary(conn) -> dict:
-    rows = conn.execute("select outcome, stake, profit, clv from bets where status='graded'").fetchall()
+def summary(conn, scope: str = "real") -> dict:
+    """scope: 'real' = every agent except control_* (this is what the gates use), 'control' = control_* only, 'all'."""
+    cond = {"real": "and agent not like 'control\\_%%'", "control": "and agent like 'control\\_%%'", "all": ""}[scope]
+    rows = conn.execute(f"select outcome, stake, profit, clv from bets where status='graded' {cond}").fetchall()
     n = len(rows)
     staked = sum(float(r[1]) for r in rows)
     profit = sum(float(r[2]) for r in rows)
@@ -126,7 +138,7 @@ def summary(conn) -> dict:
     out = {"graded": n, "wins": sum(r[0] == "win" for r in rows), "pushes": sum(r[0] == "push" for r in rows),
            "losses": sum(r[0] == "lose" for r in rows), "staked": staked, "profit": profit,
            "roi": (profit / staked) if staked else None, "bankroll": bankroll(conn),
-           "open": conn.execute("select count(*) from bets where status='open'").fetchone()[0],
+           "open": conn.execute(f"select count(*) from bets where status='open' {cond}").fetchone()[0],
            "clv_simple": simple, "clv_weighted": weighted, "warnings": []}
     if n < 300:
         out["warnings"].append(f"only {n} graded bets: the gate needs 300, and profit on a small sample is mostly noise")

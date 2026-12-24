@@ -17,3 +17,15 @@ settle:
   consensus_books: [draftkings, fanduel, betmgm, betrivers]
   min_books: 2                       # fewer books at the closing line than this: no CLV for that bet
   max_close_age_minutes: 15          # the snapshot used as the close must be at most this old at tip-off
+
+control:
+  # Pipeline check, NOT a strategy. Bets a coin-flip side of every moneyline at one book's price with a tiny flat stake
+  # right after each morning snapshot. It has no opinion, so its average CLV should come out near minus half that
+  # book's margin. Labelled control_*, kept out of the gate numbers (summary scope 'real').
+  enabled: true
+  agent: control_coin
+  model_id: control-v1
+  book: fanduel
+  flat_stake: 10                     # pesos
+  min_minutes_to_tip: 30
+  max_snapshot_age_minutes: 10
