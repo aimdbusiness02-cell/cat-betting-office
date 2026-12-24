@@ -41,6 +41,10 @@ Format: decision, who decided, date, revisit trigger.
 | 27 | 2026-12-24: project renamed "CB Office" (repo `cb-office`, docs updated); `docs/COMPLIANCE.md` holds the standing rules and the data-source register; collection paused (cron-job.org job and `tick` workflow disabled by the user). Rename does not change legal obligations. Not legal advice. | user, Claude | before Telegram, real money or public posting |
 | 28 | Market comparison (2026-12-24), CC BY 4.0 Mendeley dataset (5,897 games, 2021-10-19 to 2026-03-13, moneyline close only, 0 rows dropped, 30 teams). Params tuned on 2021-22 and 2022-23 only (lambda 10, halflife 60, sigma 11.9), frozen, tested on 2023-24 to 2025-26 (n=3,447). Log loss: model 0.6140, market 0.5859, home-rate 0.6896. Market better in every season (gain -0.0281, t=-7.9). Blend fitted on 2023-24 and 2024-25: model weight -0.08 (se 0.12), market 1.13 (se 0.10); test 2025-26 blend gain -0.0003 (se 0.0012). Conclusion: the team-strength model adds nothing to the closing market; no edge is claimed. | measured | model gains injuries/rest/other information and is re-tested |
 
+| 29 | 2026-12-24: odds source is The Odds API only (free, 500 credits/month). Costs verified from x-requests-last: sports 0, events 0, scores 2, odds 3 markets 3. Scheduler `oa_tick` (tick.yml): morning snapshot once per ET game day after 10:00 ET, ONE closing call per tip cluster 3-11 min before the first tip (tips within 10 min share a call), results only when a finished game is waiting, schedule hourly (free). Caps 450/month, 20/day (Christmas has 5 clusters). Tables `oa_events/oa_snapshots/oa_lines`; in-play prices are never stored. TheRundown and NBA.com collection are retired (tick.yml no longer runs them); their old rows remain until the user decides the purge. | Claude, user | after the first game-day check |
+| 30 | Closing reference: average of two-way de-vigged probabilities of DraftKings, FanDuel, BetMGM, BetRivers at the most common line, at least 2 books quoting both sides; the snapshot must be at most 15 min old at tip; if the closing line differs from the bet line there is no CLV (stored with the reason). Bets store `event_id`. Grading is automatic from completed events. | Claude | CLV audit |
+| 31 | `control_coin` bettor: pipeline check, not a strategy. Coin-flip moneyline side at FanDuel's price, flat 10 pesos, after each morning snapshot; excluded from the gate numbers (summary scope 'real'). Its average CLV should be about minus half FanDuel's margin; near zero or positive would mean a bug. | Claude | after about 50 control bets |
+
 ### Calibration gate (decision 10)
 ECE on 300 bets is too noisy to gate on. Instead:
 - Evaluate calibration on ALL model predictions (every game x market side, a few thousand within ~2 months), not only on placed bets.
@@ -58,5 +62,8 @@ All thresholds live in `config/gates.yaml` when built, not in code.
 - Download and check historical odds sources (candidates in chat); none verified yet.
 - Avoid fetching the same odds twice when a pre-tip and a closing window fall in the same tick (snapshots #4 and #5 on 2026-12-21 were identical, 158 units wasted).
 - Renew the GitHub timer token before 2027-01-21.
+- Purge decision (NBA.com tables, TheRundown rows older than 24 h): asked twice, not answered; nothing deleted.
+- Confirm the cron-job.org job is enabled (the 204 test run only proves the workflow dispatch works).
+- Check game day 2026-12-25/26 with `scripts/oa_status.py`: a price 3-11 min before each tip, closing values, grading, control bettor CLV.
 - After decision 28: choose the direction (market as baseline, better information such as injuries/rest, or infrastructure first).
 - Terms-clean data layer (decisions 24-26): replace NBA.com and unofficial ESPN feeds for schedule, results, injuries; verify The Odds API scores endpoint cost; check the Mendeley dataset; pause or limit scheduled collection until then.

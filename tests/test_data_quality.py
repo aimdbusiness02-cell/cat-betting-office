@@ -6,7 +6,7 @@ import pytest
 from office.core.config import load_env
 
 load_env()
-pytestmark = pytest.mark.skipif(not os.environ.get("SUPABASE_DB_URL"), reason="no database configured")
+pytestmark = pytest.mark.skip(reason="retired data layer: the tables are quarantined (migration 0007), see docs/COMPLIANCE.md")
 
 
 @pytest.fixture(scope="module")

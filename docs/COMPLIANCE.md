@@ -14,11 +14,11 @@ Not legal advice. This file records what we verified, from where, and the rules 
 ## Source register (verified 2026-12-23 unless noted)
 | Source | Terms read | Allowed for us | Status |
 |---|---|---|---|
-| NBA.com / stats.nba.com / cdn.nba.com | NBA.com Terms of Use, section 9 (NBA Statistics) | NOT allowed: stats barred in connection with gambling, and for any regularly updated comprehensive stats database without consent | REMOVE. Stop collecting; replace; purge after replacement works |
-| TheRundown (free plan) | docs.therundown.io licensing-and-attribution | Internal/personal use only; no display to end users; store at most 24 h; history needs a paid tier | Use only as a 24 h cache; purge older rows |
-| The Odds API | the-odds-api.com terms (updated 2026-08-31) | Storing and retaining data, display, research allowed; reselling a raw feed is not | Candidate for odds history. Free plan 500 credits/month (verify again) |
+| NBA.com / stats.nba.com / cdn.nba.com | NBA.com Terms of Use, section 9 (NBA Statistics) | NOT allowed: stats barred in connection with gambling, and for any regularly updated comprehensive stats database without consent | RETIRED 2026-12-24: collection stopped, tables quarantined (migration 0007). Not deleted yet |
+| TheRundown (free plan) | docs.therundown.io licensing-and-attribution | Internal/personal use only; no display to end users; store at most 24 h; history needs a paid tier | RETIRED 2026-12-24: collection stopped, rows quarantined. Rows older than 24 h are still stored, so the retention rule is still breached until they are deleted |
+| The Odds API | the-odds-api.com terms (updated 2026-08-31) | Storing and retaining data, display, research allowed; reselling a raw feed is not | IN USE since 2026-12-24 for odds, schedule and results. Free plan 500 credits/month, costs verified (config/limits.yaml) |
 | Mendeley "Bet Better" NBA dataset | CC BY 4.0 | Allowed with credit (Edward Glush / Bet Better) | Candidate for historical results and closing probabilities. Not yet downloaded or inspected |
-| ESPN injury JSON | Not verified (unofficial endpoint) | Unknown | Treat as NOT allowed until a source with verified terms replaces it |
+| ESPN injury JSON | Not verified (unofficial endpoint) | Unknown | RETIRED 2026-12-24 (quarantined). Needs a source with verified terms |
 | Statyx, DunkAPI | Not verified | Unknown | Evaluate in Phase 3 |
 
 ## Open items
@@ -27,3 +27,11 @@ Not legal advice. This file records what we verified, from where, and the rules 
 - Verify The Odds API free-tier limits and the scores/events endpoints from their own pages.
 - Owner: check the law for betting-related software and any future real-money or public posting in your country before Phase 6 or 7.
 - Credit the Mendeley dataset in the repo README if it is used.
+
+## Quarantine (migration 0007, 2026-12-24)
+Decision (user): quarantine only, delete nothing yet. The retired tables (games, game_team_stats, game_provider_ids,
+odds_snapshots, odds_lines, provider_events, injuries) were moved to the `quarantine` schema. It is not exposed to the
+browser API, no active code reads it (a test enforces that), and no raw data is in git.
+Quarantine lowers the risk but does NOT cure the retention rule for TheRundown data (stored at most 24 hours on the free
+plan) or the NBA.com restrictions: only deleting the rows does. Recommended: delete the TheRundown rows older than 24 hours
+and the NBA.com-derived tables once nothing needs them. That needs the user's explicit yes.
