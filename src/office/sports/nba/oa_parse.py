@@ -85,3 +85,12 @@ def parse_odds(body: list) -> tuple[list[dict], list[dict], int]:
                                   "point": None if market == "moneyline" else float(o["point"]),
                                   "price_decimal": price, "book_last_update": upd})
     return events, lines, skipped
+
+
+def drop_started(events: list[dict], lines: list[dict], now: dt.datetime) -> tuple[list[dict], list[dict], int]:
+    """Removes games that have already started: their prices are in-play prices and must never be stored as pre-game
+    odds. Returns (events, lines, number of lines dropped)."""
+    live = {e["event_id"] for e in events if e["commence_time"] <= now}
+    keep_e = [e for e in events if e["event_id"] not in live]
+    keep_l = [x for x in lines if x["event_id"] not in live]
+    return keep_e, keep_l, len(lines) - len(keep_l)

@@ -1,10 +1,8 @@
 name: tick
 on:
   schedule:
-    # Game hours (UTC): every 5 min at odd minutes (avoids the busy top of the hour).
-    - cron: "2-59/5 14-23,0-6 * * *"
-    # Quiet hours: once an hour for housekeeping.
-    - cron: "17 7-13 * * *"
+    # Backup only. The real 5-minute ticks come from the external timer (workflow_dispatch).
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +15,6 @@ jobs:
     timeout-minutes: 8
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      THERUNDOWN_API_KEY: ${{ secrets.THERUNDOWN_API_KEY }}
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -27,4 +24,4 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install -e .
-      - run: python -m office.jobs.tick
+      - run: python -m office.jobs.oa_tick

@@ -18,6 +18,7 @@ def upsert_events(conn, events: list[dict], now: dt.datetime) -> int:
 
 def save_snapshot(conn, *, body: list, kind: str, markets: str, usage: dict, now: dt.datetime) -> dict:
     events, lines, skipped = oa_parse.parse_odds(body)
+    events, lines, inplay = oa_parse.drop_started(events, lines, now)      # never store in-play prices
     upsert_events(conn, events, now)
     sid = conn.execute(
         "insert into oa_snapshots(fetched_at, kind, markets, credits_cost, credits_remaining, n_events, n_lines)"
@@ -29,7 +30,7 @@ def save_snapshot(conn, *, body: list, kind: str, markets: str, usage: dict, now
             " values (%s,%s,%s,%s,%s,%s,%s,%s) on conflict do nothing",
             (sid, ln["event_id"], ln["bookmaker"], ln["market"], ln["side"], ln["point"], ln["price_decimal"],
              ln["book_last_update"]))
-    return {"snapshot_id": sid, "events": len(events), "lines": len(lines), "skipped": skipped}
+    return {"snapshot_id": sid, "events": len(events), "lines": len(lines), "skipped": skipped, "inplay_dropped": inplay}
 
 
 def apply_scores(conn, body: list, now: dt.datetime) -> int:

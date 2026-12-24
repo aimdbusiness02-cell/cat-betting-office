@@ -1,0 +1,12 @@
+# Scheduler settings for the credit-limited odds source (The Odds API free plan, 500 credits/month).
+# Credit costs and caps live in config/limits.yaml. Minutes unless stated.
+tick:
+  events_minutes: 60               # schedule refresh (free call)
+  morning_et_hour: 10              # morning snapshot (bets are decided from it) at/after this Eastern hour, once per ET date
+  # Closing snapshot: ONE odds call per tip-off cluster, taken when the first tip is this many minutes away.
+  # The external timer ticks every 5 minutes, so a window 8 minutes wide always catches at least one tick.
+  closing_window_minutes: [3, 11]
+  cluster_minutes: 10              # tips within this many minutes of a cluster's first tip share one call
+  scores_pending_after_minutes: 240   # a game is due for a results check this long after its tip
+  scores_minutes: 480              # at most one results call per 8 hours (2 credits each), only if something is pending
+  scores_lookback_hours: 72        # the provider keeps up to 3 days of scores

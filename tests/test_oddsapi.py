@@ -103,3 +103,13 @@ def test_store_snapshot_and_scores(conn):
     assert oa_store.apply_scores(conn, [done], now) == 1
     assert oa_store.apply_scores(conn, [done], now) == 0          # same scores again: nothing changes
     assert conn.execute("select completed, home_score, away_score from oa_events").fetchone() == (True, 101, 110)
+
+
+def test_drop_started_never_keeps_inplay_prices():
+    events, lines, _ = oa_parse.parse_odds(odds_body())
+    before = dt.datetime(2026, 12, 25, 12, 0, tzinfo=UTC)          # tip is 2026-12-26 01:00Z
+    after = dt.datetime(2026, 12, 26, 1, 5, tzinfo=UTC)
+    e, l, dropped = oa_parse.drop_started(events, lines, before)
+    assert len(e) == 1 and len(l) == 6 and dropped == 0
+    e, l, dropped = oa_parse.drop_started(events, lines, after)
+    assert e == [] and l == [] and dropped == 6
