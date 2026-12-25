@@ -23,13 +23,7 @@ odds:
     our_monthly_cap: 450          # keep a reserve of 50
     our_daily_cap: 20             # a very busy slate (Christmas Day): 1 morning + 5 closing odds calls (18) + scores (2)
 
-llm:
-  # Source: provider pages checked 2026-12-19; several are unpublished or change without notice.
-  groq:       {rpm: 10, rpd: 100, tpm: 8000, tpd: 200000}
-  gemini_flash_lite: {rpm: 15, rpd: 500}   # third-party measured, not official
-  gemini_flash:      {rpm: 5,  rpd: 20}    # third-party measured, not official
-  openrouter_free:   {rpm: 20, rpd: 50}
-  safety_margin: 0.8            # use at most 80% of any limit
+# LLM limits moved to config/llm.yaml (2026-12-24).
 
 reserves:
   pretip_fraction: 0.25         # share of each daily budget held back for the pre-tip window

@@ -1,0 +1,47 @@
+# LLM "workers" = one model on one free tier, each with its own quota. Code reads this file; nothing here is hard-coded.
+# PERISHABLE: free-tier limits change without notice. Re-read the provider pages before trusting a number.
+verified_on: 2026-12-24
+source: >
+  Groq console "Limits" page and Google AI Studio "Rate limits" page, both read by the project owner on 2026-12-24
+  (free tiers, no card). The Gemini page shows no daily token limit, so none is enforced (tpd: null).
+safety_margin: 0.8          # use at most 80% of any limit
+reserve_fraction: 0.25      # priority>0 calls may not use the last 25% of a model's daily budget (kept for bet-critical calls)
+default_max_output_tokens: 600
+prompt_budget_tokens: 3000  # aim for prompts this small: Groq's 8K tokens/minute is the tightest cap
+cache_minutes: 360          # identical prompts within 6 h are answered from llm_cache and cost nothing
+
+providers:
+  groq:
+    kind: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+    day_reset_tz: UTC                  # Consistent with Groq's reset-requests header on 2026-12-25 (about 14 min before 00:00 UTC). Not documented.
+  gemini:
+    kind: gemini
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    key_env: GEMINI_API_KEY
+    day_reset_tz: America/Los_Angeles  # ASSUMED, not verified.
+
+models:
+  # Groq ids are copied exactly from the Limits page (id_verified: true).
+  groq_gpt_oss_120b: {provider: groq, id: openai/gpt-oss-120b, rpm: 10, rpd: 100, tpm: 8000, tpd: 200000, id_verified: true}
+  groq_gpt_oss_20b:  {provider: groq, id: openai/gpt-oss-20b,  rpm: 10, rpd: 100, tpm: 8000, tpd: 200000, id_verified: true}
+  groq_qwen_27b:     {provider: groq, id: qwen/qwen3.8-27b,    rpm: 10, rpd: 100, tpm: 8000, tpd: 200000, id_verified: true}
+  # Gemini ids checked against the real model list by scripts/llm_hello.py on 2026-12-25 (the Limits page shows display names, not ids).
+  gemini_3_5_flash_lite: {provider: gemini, id: gemini-3.5-flash-lite, rpm: 15, rpd: 500, tpm: 250000, tpd: null, id_verified: true}
+  gemini_3_1_flash_lite: {provider: gemini, id: gemini-3.1-flash-lite, rpm: 15, rpd: 500, tpm: 250000, tpd: null, id_verified: true}
+  gemma_4_31b: {provider: gemini, id: gemma-4-31b-it, rpm: 30, rpd: 14400, tpm: 16000, tpd: null, id_verified: true, system_in_user: true}
+  gemma_4_26b: {provider: gemini, id: gemma-4-26b-a4b-it, rpm: 30, rpd: 14400, tpm: 16000, tpd: null, id_verified: true, system_in_user: true}
+  # "Senior" slots: only 20 requests a day each, so they are kept for the few bets that matter most.
+  gemini_3_6_flash: {provider: gemini, id: gemini-3.6-flash, rpm: 5, rpd: 20, tpm: 250000, tpd: null, id_verified: true}
+  gemini_3_8_flash: {provider: gemini, id: gemini-3.8-flash, rpm: 5, rpd: 20, tpm: 250000, tpd: null, id_verified: true}
+  gemini_3_flash:   {provider: gemini, id: gemini-3-flash-preview, rpm: 5, rpd: 20, tpm: 250000, tpd: null, id_verified: true}
+
+# Which model works which job, in fallback order. The Skeptic must never run on the Analyst's model (see `avoid`).
+roles:
+  analyst:       [gemini_3_5_flash_lite, gemini_3_1_flash_lite, groq_gpt_oss_20b, gemma_4_31b]
+  skeptic:       [groq_gpt_oss_120b, groq_qwen_27b, gemini_3_1_flash_lite, gemma_4_31b]
+  senior_review: [gemini_3_6_flash, gemini_3_8_flash, gemini_3_flash, groq_gpt_oss_120b]
+  desk_writeup:  [gemma_4_31b, gemma_4_26b, groq_gpt_oss_20b]
+  bettor_note:   [gemma_4_26b, gemma_4_31b, groq_gpt_oss_20b]
+  postmortem:    [gemini_3_1_flash_lite, gemma_4_31b, groq_qwen_27b]

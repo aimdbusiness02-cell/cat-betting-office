@@ -50,11 +50,11 @@ def check(conn, provider: str, *, units: float | None = None, priority: int = 1)
 
 def record(conn, provider: str, *, units: float, ok: bool, department: str, priority: int = 1,
            http_status: int | None = None, latency_ms: int | None = None, model: str = "",
-           cache_hit: bool = False) -> None:
+           cache_hit: bool = False, tokens_in: int | None = None, tokens_out: int | None = None) -> None:
     conn.execute(
         "insert into budget_ledger (provider, model, department, priority, units, ok, cache_hit,"
-        " http_status, latency_ms) values (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-        (provider, model, department, priority, units, ok, cache_hit, http_status, latency_ms))
+        " http_status, latency_ms, tokens_in, tokens_out) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        (provider, model, department, priority, units, ok, cache_hit, http_status, latency_ms, tokens_in, tokens_out))
     conn.execute(
         "insert into budget_daily (day, provider, model, department, calls, units) "
         "values (%s,%s,%s,%s,1,%s) on conflict (day, provider, model, department) "

@@ -6,7 +6,6 @@ def test_limits_load_and_have_caps():
     assert lim["odds"]["therundown"]["our_daily_cap"] <= lim["odds"]["therundown"]["daily_points"]
     assert lim["odds"]["therundown"]["our_monthly_cap"] <= lim["odds"]["therundown"]["monthly_points"]
     assert lim["odds"]["the_odds_api"]["our_monthly_cap"] <= lim["odds"]["the_odds_api"]["monthly_credits"]
-    assert 0 < lim["llm"]["safety_margin"] <= 1
 
 
 def test_nba_config_markets():

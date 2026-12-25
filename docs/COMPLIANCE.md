@@ -20,8 +20,12 @@ Not legal advice. This file records what we verified, from where, and the rules 
 | Mendeley "Bet Better" NBA dataset | CC BY 4.0 | Allowed with credit (Edward Glush / Bet Better) | Candidate for historical results and closing probabilities. Not yet downloaded or inspected |
 | ESPN injury JSON | Not verified (unofficial endpoint) | Unknown | RETIRED 2026-12-24 (quarantined). Needs a source with verified terms |
 | Statyx, DunkAPI | Not verified | Unknown | Evaluate in Phase 3 |
+| Groq (free plan) | Terms NOT yet read. Limits read from the console Limits page 2026-12-24 | Unknown until the terms are read | IN USE from Phase 3 step 1 for LLM calls (config/llm.yaml). Prompts hold only public odds and team numbers |
+| Google Gemini API (free tier) | Terms NOT yet read. Limits read from AI Studio 2026-12-24. The pricing page says free-tier content may be used to improve Google products | Unknown until the terms are read | IN USE from Phase 3 step 1. Same rule: no personal data, no keys, no private data in prompts |
 
 ## Open items
+- Read the Groq and Google Gemini API terms (acceptable use, any rule on automated or scheduled use) and record the result in the register above.
+- Standing rule for LLM providers: one account per provider. Never create extra accounts or keys to multiply a free quota.
 - Replace NBA.com-derived tables (games, game_team_stats) with an allowed source, then purge.
 - Add a purge job for TheRundown rows older than 24 h.
 - Verify The Odds API free-tier limits and the scores/events endpoints from their own pages.

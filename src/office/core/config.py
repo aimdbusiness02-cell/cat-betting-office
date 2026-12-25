@@ -36,6 +36,11 @@ def limits() -> dict:
 
 
 @lru_cache(maxsize=None)
+def llm() -> dict:
+    return yaml.safe_load((ROOT / "config" / "llm.yaml").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=None)
 def sport(name: str = "nba") -> dict:
     return yaml.safe_load((ROOT / "config" / "sports" / f"{name}.yaml").read_text(encoding="utf-8"))
 
