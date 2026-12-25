@@ -29,3 +29,15 @@ control:
   flat_stake: 10                     # pesos
   min_minutes_to_tip: 30
   max_snapshot_age_minutes: 10
+
+shopper:
+  # Price bettor: bets the best moneyline price among shopping_books when it beats the consensus fair probability.
+  # It has no opinion on the game. Its CLV mostly measures how much better the best price is than a typical price.
+  enabled: true
+  agent: bettor_shopper
+  model_id: shopper-v1
+  shopping_books: [draftkings, fanduel, betmgm, betrivers]   # books we would assume an account at; widen only on purpose
+  min_edge: 0.01                   # expected return at the consensus price must be at least this
+  max_edge: 0.08                   # above this the price is more likely stale or wrong than generous: skipped
+  min_minutes_to_tip: 30
+  max_snapshot_age_minutes: 10
