@@ -17,3 +17,14 @@ market_eval:
   halflife_days_grid: [30, 60, 120, 240, 100000]
   min_games_before_predicting: 200
   min_books: 3
+
+# Do market-derived signals (a stand-in for injury/lineup news, which we do not have) tell us anything the closing
+# price does not?  Run: python scripts/eval_market_signals.py
+market_signals:
+  # Results-model parameters chosen by eval_vs_market.py on the tune seasons only (n=2243 games, 2026-12-24).
+  results_model: {lambda: 10, halflife_days: 60, sigma: 11.90}
+  # Search range for the ratings built from market-implied margins (chosen on the tune seasons only).
+  market_ratings: {lambda_grid: [3, 10, 30, 100], halflife_grid: [30, 60, 120, 240], min_games_before_predicting: 200}
+  rest_cap_days: 4          # rest beyond this many days is treated as the same
+  placebo_seed: 12345
+  stand_down_buckets: 3     # split games by size of market surprise into this many equal groups

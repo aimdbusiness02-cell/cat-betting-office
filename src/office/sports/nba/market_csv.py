@@ -25,6 +25,8 @@ class MarketGame:
     away_score: int
     p_market: float          # no-vig closing probability that the home team wins
     n_books: int
+    home_rest: float | None = None   # as supplied by the dataset (meaning printed by eval_market_signals.py)
+    away_rest: float | None = None
 
     @property
     def margin(self) -> float:
@@ -33,6 +35,13 @@ class MarketGame:
     @property
     def home_won(self) -> int:
         return 1 if self.home_score > self.away_score else 0
+
+
+def _opt(v):
+    try:
+        return float(v) if v not in (None, "") else None
+    except ValueError:
+        return None
 
 
 def load(path) -> tuple[list[MarketGame], list[str]]:
@@ -64,11 +73,12 @@ def load(path) -> tuple[list[MarketGame], list[str]]:
             if won != (1 if hs > as_ else 0):
                 problems.append(f"line {i}: home_won={won} disagrees with score {hs}-{as_}")
                 continue
+            hr, ar = _opt(r.get("home_rest")), _opt(r.get("away_rest"))
             gid = f"{d.isoformat()}|{home}|{away}"
             if gid in seen:
                 problems.append(f"line {i}: duplicate game {gid}")
                 continue
             seen.add(gid)
-            games.append(MarketGame(gid, d, r["season"].strip(), home, away, hs, as_, p, nb))
+            games.append(MarketGame(gid, d, r["season"].strip(), home, away, hs, as_, p, nb, hr, ar))
     games.sort(key=lambda g: (g.date, g.game_id))
     return games, problems
