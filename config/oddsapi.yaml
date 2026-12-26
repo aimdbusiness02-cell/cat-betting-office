@@ -20,8 +20,9 @@ settle:
 
 control:
   # Pipeline check, NOT a strategy. Bets a coin-flip side of every moneyline at one book's price with a tiny flat stake
-  # right after each morning snapshot. It has no opinion, so its average CLV should come out near minus half that
-  # book's margin. Labelled control_*, kept out of the gate numbers (summary scope 'real').
+  # right after each morning snapshot. It has no opinion, so its average CLV should come out near minus that book's
+  # hold (the sum of its two implied probabilities minus 1, about 4-5% on NBA moneylines; a value near zero or positive
+  # would mean a bug). Day 1 gave -4.6% and -4.3%. Labelled control_*, kept out of the gate numbers (summary scope 'real').
   enabled: true
   agent: control_coin
   model_id: control-v1
