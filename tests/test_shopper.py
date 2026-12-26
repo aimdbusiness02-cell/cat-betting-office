@@ -80,3 +80,29 @@ def test_run_places_a_kelly_sized_bet_once_and_counts_as_real(conn):
     from office.betting import oa_settle
     assert oa_settle.grade_finished(conn, TIP + dt.timedelta(hours=3)) == 1
     assert recorder.summary(conn)["graded"] == 1                                  # real scope: it counts toward the gates
+
+
+def two(book, market, a, b, pa, pb, pt_a, pt_b):
+    sa, sb = ("home", "away") if market == "spread" else ("over", "under")
+    return [{"bookmaker": book, "market": market, "side": sa, "point": pt_a, "price_decimal": pa},
+            {"bookmaker": book, "market": market, "side": sb, "point": pt_b, "price_decimal": pb}]
+
+
+def test_spread_is_shopped_only_at_the_consensus_line():
+    lines = (two("fanduel", "spread", 0, 0, 1.91, 1.91, -3.5, 3.5) + two("draftkings", "spread", 0, 0, 1.91, 1.91, -3.5, 3.5)
+             + two("betmgm", "spread", 0, 0, 1.91, 1.91, -3.5, 3.5)
+             + two("betrivers", "spread", 0, 0, 2.30, 1.60, -4.5, 4.5))       # a better price, but on a different line
+    assert sh.build_bet(EVENT, lines, TIP, SC, BOOKS, 2, "spread") is None
+    lines += two("fanduel", "spread", 0, 0, 1.91, 1.91, -3.5, 3.5)[:0]
+    lines = [x for x in lines if x["bookmaker"] != "fanduel"] + two("fanduel", "spread", 0, 0, 2.15, 1.75, -3.5, 3.5)
+    b = sh.build_bet(EVENT, lines, TIP, SC, BOOKS, 2, "spread")
+    assert b is not None and b["market"] == "spread" and b["side"] == "home" and b["line"] == -3.5
+    assert b["decimal_odds"] == 2.15 and b["agent"] == "bettor_shopper"      # no per-market agents in this config
+
+
+def test_total_bet_carries_the_line_and_its_own_agent():
+    cfg = {**SC, "agents": {"total": "bettor_shopper_total"}}
+    lines = (two("fanduel", "total", 0, 0, 2.15, 1.75, 236.5, 236.5) + two("draftkings", "total", 0, 0, 1.91, 1.91, 236.5, 236.5)
+             + two("betmgm", "total", 0, 0, 1.91, 1.91, 236.5, 236.5))
+    b = sh.build_bet(EVENT, lines, TIP, cfg, BOOKS, 2, "total")
+    assert b is not None and b["side"] == "over" and b["line"] == 236.5 and b["agent"] == "bettor_shopper_total"

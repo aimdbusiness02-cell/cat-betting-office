@@ -164,7 +164,8 @@ def main() -> int:
                     bank = yaml.safe_load(Path(ROOT / "config" / "bankroll.yaml").read_text(encoding="utf-8"))
                     with conn.transaction():
                         sb = shopper.run(conn, now, allc["shopper"], allc["settle"], kelly.rules_from_config(bank),
-                                         float(bank["starting_bankroll"]))
+                                         float(bank["starting_bankroll"]),
+                                         risk_cfg=allc.get("risk"))
                     detail["shopper"] = sb
                     print(f"  shopper bets: {sb}")
                 except Exception as e:  # noqa: BLE001

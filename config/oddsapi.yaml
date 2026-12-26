@@ -42,6 +42,27 @@ shopper:
   max_edge: 0.08                   # above this the price is more likely stale or wrong than generous: skipped
   min_minutes_to_tip: 30
   max_snapshot_age_minutes: 10
+  markets: [moneyline, spread, total]   # spreads and totals are shopped only AT the consensus line (never across lines)
+  agents: {moneyline: bettor_shopper, spread: bettor_shopper_spread, total: bettor_shopper_total}   # one agent per market, so each is judged alone
+
+sides:
+  # The only view-driven bettor: acts only on a desk meeting that ended 'approved' (see docs/DESK.md). Rarely bets.
+  enabled: true
+  agent: bettor_sides
+  model_id: sides-v1
+  shopping_books: [draftkings, fanduel, betmgm, betrivers]
+  min_edge: 0.01                   # expected return at the SHIFTED probability must be at least this
+  max_edge: 0.12                   # the desk shift is capped at 3 pp, so a bigger gap means a stale price: skipped
+  min_minutes_to_tip: 30
+  max_snapshot_age_minutes: 90     # the meeting's prices must be this fresh when the bet is placed
+  max_meeting_age_hours: 3
+
+risk:
+  # Risk officer (plain rules, see risk.py). It can only veto or shrink a stake. Initial values, not tuned.
+  enabled: true
+  halt_below_fraction: 0.80        # kill switch: no new real bets while bankroll < 80% of the start
+  max_game_fraction: 0.03          # all open stakes on one game (all agents, all markets) <= 3% of bankroll
+  max_open_fraction: 0.10          # all open stakes overall <= 10% of bankroll
 
 hoops:
   # Second price feed (HoopsAPI free plan). One request per Odds API morning/closing snapshot, same moment, so the two

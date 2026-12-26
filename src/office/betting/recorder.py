@@ -40,7 +40,7 @@ def _day_bounds(now: dt.datetime, tz_name: str) -> tuple[dt.datetime, dt.datetim
 
 
 def place_bet(conn, *, now: dt.datetime, bet: dict, rules: kelly.Rules, tz_name: str = "America/New_York",
-              flat_stake: float | None = None) -> dict:
+              flat_stake: float | None = None, max_stake: float | None = None) -> dict:
     """bet needs: game_date, home_team, away_team, tip_time, market, side, line, decimal_odds, p_win, p_lose,
     model_id, agent (optional: p_lo, p_hi, reasoning, odds_source, odds_snapshot_at). Returns
     {'placed': bool, 'reason': str, 'bet_id': int|None, 'stake': float}."""
@@ -67,6 +67,12 @@ def place_bet(conn, *, now: dt.datetime, bet: dict, rules: kelly.Rules, tz_name:
              {"stake": 0.0, "kelly_full": None, "reason": "daily exposure cap reached"})
     else:
         s = kelly.stake(bank, bet["p_win"], bet["p_lose"], bet["decimal_odds"], rules, day_start_bank, staked_today)
+    if max_stake is not None and s["stake"] > 0:        # set by the risk officer (see risk.py)
+        capped = kelly._floor_cents(min(s["stake"], max_stake))
+        if capped < rules.min_stake:
+            s = {"stake": 0.0, "kelly_full": s["kelly_full"], "reason": "risk officer: exposure cap leaves no room"}
+        elif capped < s["stake"]:
+            s = {**s, "stake": capped, "reason": "risk cap"}
     if s["stake"] <= 0:
         return {"placed": False, "reason": s["reason"], "bet_id": None, "stake": 0.0}
     game_ref = f"{bet['game_date'].isoformat()}|{bet['home_team']}|{bet['away_team']}"
