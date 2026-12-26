@@ -23,6 +23,15 @@ odds:
     our_monthly_cap: 450          # keep a reserve of 50
     our_daily_cap: 20             # a very busy slate (Christmas Day): 1 morning + 5 closing odds calls (18) + scores (2)
 
+  hoopsapi:
+    # Source: hoopsapi.com pricing page and Terms section 4 (read 2026-12-26): free plan 10 requests/day, resets at
+    # midnight UTC, 429 when exceeded, no overage charge. One request returns the whole NBA board.
+    daily_requests: 10
+    cost_per_call: 1
+    assumed_cost_per_call: 1
+    our_daily_cap: 8              # keeps 2 spare requests for manual probes
+    our_monthly_cap: 240
+
 # LLM limits moved to config/llm.yaml (2026-12-24).
 
 reserves:

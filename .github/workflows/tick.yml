@@ -16,6 +16,7 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+      HOOPSAPI_KEY: ${{ secrets.HOOPSAPI_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

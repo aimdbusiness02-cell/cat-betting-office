@@ -20,8 +20,8 @@ from office.core.events import emit
 from office.gateway import budget
 from office.jobs import runlog
 from office.jobs.oa_planner import UTC, Event, Task, bucket, plan
-from office.providers import oddsapi
-from office.sports.nba import oa_parse, oa_store
+from office.providers import hoopsapi, oddsapi
+from office.sports.nba import hp_store, oa_parse, oa_store
 
 PROVIDER = "the_odds_api"
 
@@ -93,6 +93,33 @@ def execute(conn, task: Task, now: dt.datetime) -> tuple[bool, dict]:
     raise ValueError(task.kind)
 
 
+def run_hoops(conn, now: dt.datetime, window: str) -> dict:
+    """Second feed: one HoopsAPI request at the same moment as an Odds API morning/closing snapshot."""
+    if not load_all_cfg().get("hoops", {}).get("enabled"):
+        return {"skipped": "disabled"}
+    prio = 0 if window == "closing" else 1
+    d = budget.check(conn, "hoopsapi", units=1, priority=prio)
+    if not d.ok:
+        emit(conn, agent="api_budget_officer", department="management", action="hoops_refused", state="budget_exhausted",
+             message=f"HoopsAPI {window} snapshot refused: {d.reason}", severity="warn")
+        return {"budget": d.reason}
+    t0 = time.time()
+    try:
+        body, _ = hoopsapi.fetch_games()
+    except hoopsapi.HoopsApiError as e:      # counted as a used request, to stay safely under the daily limit
+        budget.record(conn, "hoopsapi", units=1, ok=False, department="stats", priority=prio, http_status=e.status,
+                      latency_ms=int((time.time() - t0) * 1000), model=f"games:{window}")
+        return {"error": str(e)[:150]}
+    with conn.transaction():
+        r = hp_store.save_snapshot(conn, body=body, kind=window, now=now)
+        budget.record(conn, "hoopsapi", units=1, ok=True, department="stats", priority=prio, http_status=200,
+                      latency_ms=int((time.time() - t0) * 1000), model=f"games:{window}")
+        emit(conn, agent="odds_clerk", department="stats", action=f"hoops_{window}_snapshot", state="working",
+             message=f"second feed {window}: {r['games']} games, {r['lines']} prices, pinnacle on {r['pinnacle_games']}",
+             payload={k: v for k, v in r.items() if k != "books"})
+    return {k: r[k] for k in ("games", "lines", "pinnacle_games")}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -142,6 +169,13 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001
                     detail["shopper_error"] = f"{type(e).__name__}: {str(e)[:150]}"
                     print(f"  shopper failed: {detail['shopper_error']}")
+            if ok and t.kind == "odds":
+                try:   # second price feed; a failure here must never fail the main task
+                    detail["hoops"] = run_hoops(conn, now, t.window)
+                    print(f"  hoops: {detail['hoops']}")
+                except Exception as e:  # noqa: BLE001
+                    detail["hoops_error"] = f"{type(e).__name__}: {str(e)[:150]}"
+                    print(f"  hoops failed: {detail['hoops_error']}")
             for k in claimed:
                 runlog.finish(conn, k[0], k[1], ok, detail)
             (ran if ok else failed).append(t.kind + (f":{t.window}" if t.window else ""))

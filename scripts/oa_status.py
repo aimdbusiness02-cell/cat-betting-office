@@ -66,5 +66,19 @@ with connect() as c:
         from bets group by agent order by agent""").fetchall(),
         lambda r: (f"{r[0]:16s} bets={r[1]} graded={r[2]} staked={float(r[3]):.0f} profit={float(r[4]):+.2f}"
                    + (f"  avg CLV={float(r[5]) * 100:+.2f}% (n={r[6]})" if r[5] is not None else "  avg CLV: n/a")))
+
+    try:
+        show("Second feed (HoopsAPI), last 48 h: Pinnacle coverage is the number to watch", c.execute("""
+            select s.snapshot_id, s.kind, s.fetched_at, s.n_games, s.n_lines,
+                   count(distinct l.game_id) filter (where l.bookmaker='pinnacle'),
+                   count(distinct l.bookmaker)
+            from hp_snapshots s left join hp_lines l on l.snapshot_id = s.snapshot_id
+            where s.fetched_at > now() - interval '48 hours' group by s.snapshot_id order by s.fetched_at""").fetchall(),
+            lambda r: f"#{r[0]:<4d} {r[1]:8s} {r[2]:%m-%d %H:%MZ}  games={r[3]}  prices={r[4]}  books={r[6]}  pinnacle on {r[5]} of {r[3]} games")
+        show("HoopsAPI requests used today (our cap 8, provider 10)", c.execute(
+            "select coalesce(sum(units),0) from budget_daily where provider='hoopsapi' and day=(now() at time zone 'utc')::date"
+        ).fetchall(), lambda r: f"{float(r[0]):.0f}")
+    except Exception as e:  # noqa: BLE001  (tables missing until migration 0008 is applied)
+        print("\n== Second feed (HoopsAPI): not available yet:", type(e).__name__)
     show("Bankroll", c.execute("select coalesce(sum(amount),0) from bankroll_ledger").fetchall(),
          lambda r: f"{float(r[0]):.2f} pesos")

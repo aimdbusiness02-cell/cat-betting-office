@@ -42,3 +42,8 @@ shopper:
   max_edge: 0.08                   # above this the price is more likely stale or wrong than generous: skipped
   min_minutes_to_tip: 30
   max_snapshot_age_minutes: 10
+
+hoops:
+  # Second price feed (HoopsAPI free plan). One request per Odds API morning/closing snapshot, same moment, so the two
+  # feeds can be compared. Never replaces The Odds API; a failure here never fails the main task.
+  enabled: true
