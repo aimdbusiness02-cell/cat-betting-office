@@ -52,4 +52,5 @@ def decide(sheet: dict, analyst: dict | None, skeptic: dict | None, rebuttal: di
 def template_reason(sheet: dict, d: dict) -> str:
     g = sheet["game"]
     base = f"{g['away']} @ {g['home']}: {d['status'].replace('_', ' ')}."
-    return base + " " + "; ".join(d["reasons"]) + "."
+    reasons = [r[:1].upper() + r[1:] for r in d["reasons"]]
+    return base + " " + ". ".join(r.rstrip(".") for r in reasons) + "."

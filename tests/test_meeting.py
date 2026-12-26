@@ -215,3 +215,9 @@ def test_pg_sink_stores_the_meeting_and_its_notes(conn):
     roles = [r[0] for r in conn.execute("select role from meeting_notes where meeting_id=%s order by seq", (res["meeting_id"],)).fetchall()]
     assert roles == ["fact_clerk", "analyst", "skeptic", "head_of_desk"]
     assert conn.execute("select count(*) from events where target_type='meeting'").fetchone()[0] == 4
+
+
+def test_template_note_is_capitalised_after_each_period():
+    d = {"status": "no_view", "reasons": ["the analyst sees no reason to differ", "second reason."]}
+    txt = desk.template_reason({"game": {"away": "A", "home": "H"}}, d)
+    assert txt == "A @ H: no view. The analyst sees no reason to differ. Second reason."
