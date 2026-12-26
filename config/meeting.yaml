@@ -1,0 +1,9 @@
+# Desk meeting (Phase 3 step 3). Rules are code; these are the dials. Initial values, not tuned.
+max_attempts_per_memo: 2           # a memo that fails validation is asked for again once, with the problems listed
+skip_llm_when_big_move: true       # a 'big' market move means stand down: no LLM calls are spent on that game
+on_unresolved_disagreement: reject # reject | halve : what happens when the Skeptic still disagrees after the rebuttal
+memo_max_tokens: 700
+writeup_max_tokens: 220
+p_floor: 0.02
+p_ceiling: 0.98
+small_integers_ok: 3               # bare integers up to this size in a memo need no source (for 'two books', '3 pp' wording)

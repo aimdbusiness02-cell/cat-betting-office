@@ -26,6 +26,7 @@ Not legal advice. This file records what we verified, from where, and the rules 
 
 ## Open items
 - Read the Groq and Google Gemini API terms (acceptable use, any rule on automated or scheduled use) and record the result in the register above.
+- Prompts to Groq and Gemini contain derived market numbers (fair probabilities, lines, movement) from The Odds API and HoopsAPI, never raw feeds or keys. Check each odds provider's terms on passing derived numbers to third-party AI services before the meetings run on a schedule; Gemini's free tier may use prompts to improve Google products.
 - Standing rule for LLM providers: one account per provider. Never create extra accounts or keys to multiply a free quota.
 - Replace NBA.com-derived tables (games, game_team_stats) with an allowed source, then purge.
 - Add a purge job for TheRundown rows older than 24 h.
