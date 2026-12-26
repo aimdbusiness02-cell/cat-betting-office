@@ -1,0 +1,12 @@
+# Fact sheets (Phase 3 step 2). Plain code, no LLM. All thresholds are INITIAL GUESSES, not tuned: one NBA point is worth
+# about 3 percentage points of win probability, and the Dec 25 76ers game moved about 5 points morning to close.
+# They get tuned later against our own snapshot history (does 'big' really mark games where the desk should stand down?).
+movement:
+  small: {moneyline_pp: 2.0, margin_pts: 0.5, total_pts: 1.0}
+  big:   {moneyline_pp: 4.0, margin_pts: 1.5, total_pts: 3.0}
+schedule_known_since: "2026-12-24"     # our own schedule starts here; earlier games are unknown, not "rested"
+hoops:
+  snapshot_match_minutes: 20           # second-feed snapshot must be this close in time to the Odds API snapshot
+  start_match_minutes: 60              # and the game start times must agree within this
+min_books_warn: 3
+max_delta: 0.03                        # the most an analyst may move the market probability (design section 2)

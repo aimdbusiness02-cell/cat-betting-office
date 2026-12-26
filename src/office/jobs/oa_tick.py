@@ -21,6 +21,7 @@ from office.gateway import budget
 from office.jobs import runlog
 from office.jobs.oa_planner import UTC, Event, Task, bucket, plan
 from office.providers import hoopsapi, oddsapi
+from office.research import fact_store
 from office.sports.nba import hp_store, oa_parse, oa_store
 
 PROVIDER = "the_odds_api"
@@ -176,6 +177,14 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001
                     detail["hoops_error"] = f"{type(e).__name__}: {str(e)[:150]}"
                     print(f"  hoops failed: {detail['hoops_error']}")
+            if ok and t.kind == "odds":
+                try:   # plain-code fact sheets for the research agents; never fails the main task
+                    with conn.transaction():
+                        detail["fact_sheets"] = fact_store.build_after_snapshot(conn, now, t.window)
+                    print(f"  fact sheets: {detail['fact_sheets']}")
+                except Exception as e:  # noqa: BLE001
+                    detail["fact_sheets_error"] = f"{type(e).__name__}: {str(e)[:150]}"
+                    print(f"  fact sheets failed: {detail['fact_sheets_error']}")
             for k in claimed:
                 runlog.finish(conn, k[0], k[1], ok, detail)
             (ran if ok else failed).append(t.kind + (f":{t.window}" if t.window else ""))
